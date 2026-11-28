@@ -1,0 +1,24 @@
+---
+description: Commits must appear as Yusuf on GitHub, never Cursor
+alwaysApply: true
+---
+
+# Commit identity
+
+When creating git commits from the terminal:
+
+- Author and committer must be Yusuf Morsi `<ymorsi7@gmail.com>`.
+- Never add `Co-authored-by: Cursor` or any Cursor/agent trailer.
+- Never change `git config`. For each commit, set env for that command only:
+
+```bash
+GIT_AUTHOR_NAME="Yusuf Morsi" \
+GIT_AUTHOR_EMAIL="ymorsi7@gmail.com" \
+GIT_COMMITTER_NAME="Yusuf Morsi" \
+GIT_COMMITTER_EMAIL="ymorsi7@gmail.com" \
+git commit -m "$(cat <<'EOF'
+Message here.
+
+EOF
+)"
+```

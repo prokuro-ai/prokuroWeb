@@ -1,0 +1,13 @@
+---
+description: Commits must appear as the human author on GitHub (local only)
+alwaysApply: true
+---
+
+# Commit as the user, not Cursor
+
+When creating git commits in the terminal:
+
+- Author/committer must be the user's normal git identity (do not override with Cursor).
+- Never add `Co-authored-by: Cursor`, `cursoragent`, or any Cursor trailer to the commit message.
+- Never use `--author` that points at Cursor or a bot.
+- Message body: task-focused HEREDOC only; no agent attribution lines.
