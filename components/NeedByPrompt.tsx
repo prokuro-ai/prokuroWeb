@@ -8,19 +8,21 @@ type NeedByPromptProps = {
   bomId: string
   version: number
   canWrite: boolean
+  /** True when any line already has a need-by (apply-all will replace them). */
+  hasExistingDates?: boolean
   onApplied: (record: Awaited<ReturnType<typeof setBomNeedByAll>>) => void
   onPerPart: () => void
   onSkip: () => void
 }
 
 /**
- * Asks whether one need-by date applies to every MPN on the board.
- * Need-by is set here (not from the uploaded BOM). Lead flags need a date on the line.
+ * Prokuro-side board need-by. Not ingested from uploaded BOM files.
  */
 export default function NeedByPrompt({
   bomId,
   version,
   canWrite,
+  hasExistingDates = false,
   onApplied,
   onPerPart,
   onSkip,
@@ -57,7 +59,7 @@ export default function NeedByPrompt({
           <div>
             <p className="text-[13px] font-medium text-mk-ink">When do you need these parts?</p>
             <p className="mt-0.5 text-[12px] text-mk-ink-muted">
-              One board date applies lead-time flags to every MPN. Or set dates per part in Edit.
+              Set one date for the whole board, or different dates per part in Edit.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -75,7 +77,7 @@ export default function NeedByPrompt({
       ) : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <label className="block text-[13px] text-mk-ink">
-            Need-by for every line
+            Need by for every part
             <input
               type="date"
               value={date}
@@ -85,6 +87,11 @@ export default function NeedByPrompt({
               }}
               className="mt-1 block w-full max-w-[12rem] rounded-lg border border-mk-line bg-mk-canvas px-3 py-2 text-[13px] text-mk-ink"
             />
+            {hasExistingDates ? (
+              <span className="mt-1 block text-[12px] text-mk-ink-muted">
+                This replaces any dates already set on individual parts.
+              </span>
+            ) : null}
           </label>
           <div className="flex flex-wrap items-center gap-2">
             {error ? <p className="text-[12px] text-mk-red">{error}</p> : null}
