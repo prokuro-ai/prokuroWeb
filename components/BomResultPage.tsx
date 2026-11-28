@@ -179,8 +179,7 @@ export default function BomResultPage({ id }: BomResultPageProps) {
     }
   }, [authLoading, user, id, router, applyRecord])
 
-  // Need-by is BOM build schedule (drives lead flags) — not sourcing.
-  // No auto-banner; toolbar + strip stay reopenable after Skip.
+  // Need-by is Prokuro-side only (empty after upload). Toolbar opens the panel; no auto-open.
   useEffect(() => {
     if (!canWrite) setNeedByPromptOpen(false)
   }, [canWrite])
@@ -471,7 +470,7 @@ export default function BomResultPage({ id }: BomResultPageProps) {
                   {needByLabel ? (
                     <>
                       <span className="mx-2 text-mk-line-strong">·</span>
-                      need by {needByLabel}
+                      Need by {needByLabel}
                     </>
                   ) : null}
                 </p>
@@ -510,7 +509,7 @@ export default function BomResultPage({ id }: BomResultPageProps) {
               <p className="text-[13px] text-mk-ink">
                 Still looking up <span className="font-semibold">{pendingCount}</span>{' '}
                 {pendingCount === 1 ? 'part' : 'parts'} against distributor data.{' '}
-                {pendingCount === 1 ? 'It is' : 'They are'} not scored yet — this page updates as
+                {pendingCount === 1 ? 'It is' : 'They are'} not scored yet. This page updates as
                 results arrive.
               </p>
             </div>
@@ -522,6 +521,7 @@ export default function BomResultPage({ id }: BomResultPageProps) {
                 bomId={id}
                 version={version}
                 canWrite={canWrite}
+                hasExistingDates={Boolean(needByLabel)}
                 onApplied={(record) => {
                   try {
                     sessionStorage.setItem(needByStorageKey, 'applied')
@@ -557,9 +557,9 @@ export default function BomResultPage({ id }: BomResultPageProps) {
               className="mb-6 flex w-full items-center justify-between gap-3 border border-mk-line bg-mk-raised px-4 py-3 text-left transition-colors hover:bg-mk-canvas"
             >
               <span>
-                <span className="block text-[13px] font-medium text-mk-ink">Set need-by for lead flags</span>
+                <span className="block text-[13px] font-medium text-mk-ink">When do you need these parts?</span>
                 <span className="mt-0.5 block text-[12px] text-mk-ink-muted">
-                  Factory lead only flags a miss once this board has a date. On this BOM — not sourcing.
+                  Optional. Set a board date here, or per part in Edit.
                 </span>
               </span>
               <span className={appToolbarBtn}>Need by</span>

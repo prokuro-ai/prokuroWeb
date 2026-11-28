@@ -7,6 +7,7 @@ import { appField, appPrimaryBtn, appSheet, appTextBtn } from '@/components/app/
 import type { CartLine, Suggestion } from '@/lib/cart'
 import { MAX_RUN_LINES, type CartPlanLine, type Tone } from '@/lib/sourcingPlan'
 import { buyerMessage, money, statusLabel } from '@/lib/purchaseDisplay'
+import { cartScheduleCallouts } from '@/lib/scheduleCallouts'
 import { supplierLinkKeyword, supplierSearchUrl, SUPPLIER_LINK_LABEL } from '@/lib/supplierLink'
 import type { QuoteLineResult, QuoteResponse } from '@/lib/types'
 
@@ -124,7 +125,13 @@ export default function CartPanel({
                 price?.available_quantity != null && price.available_quantity < line.quantity
                   ? price.available_quantity
                   : null
-              // Every cart MPN can open the supplier site — buy happens there, not via Place order.
+              const scheduleNotes = cartScheduleCallouts({
+                needBy: line.need_by,
+                leadDays: quoteLine?.lead_time_days ?? price?.lead_time_days ?? null,
+                availableQty: quoteLine?.available_quantity ?? price?.available_quantity ?? null,
+                quantity: line.quantity,
+              })
+              // Every cart MPN can open the supplier site; buy happens there, not via Place order.
               const supplierUrl = supplierSearchUrl(
                 supplierLinkKeyword({
                   cartMpn: line.mpn,
@@ -150,6 +157,11 @@ export default function CartPanel({
                           ]
                             .filter(Boolean)
                             .join(' · ')}
+                        </p>
+                      ) : null}
+                      {scheduleNotes.length > 0 ? (
+                        <p className="mt-0.5 text-[12px] text-mk-red">
+                          {scheduleNotes.join(' · ')}
                         </p>
                       ) : null}
                       <label className="mt-1.5 flex items-center gap-2 text-[12px] text-mk-ink-subtle">
@@ -207,9 +219,11 @@ export default function CartPanel({
                       {price.error ? (
                         <span className="text-mk-red">No price found for this part</span>
                       ) : (
-                        <span className={short != null ? 'text-mk-red' : 'text-mk-ink-subtle'}>
+                        <span className={short != null && scheduleNotes.length === 0 ? 'text-mk-red' : 'text-mk-ink-subtle'}>
                           {money(price.unit_price, price.currency ?? quote?.currency)} ea
-                          {short != null ? ` · only ${short.toLocaleString()} in stock` : ''}
+                          {short != null && scheduleNotes.length === 0
+                            ? ` · only ${short.toLocaleString()} in stock`
+                            : ''}
                           {price.matched_mpn && price.matched_mpn.toUpperCase() !== line.key
                             ? ` · matched ${price.matched_mpn}`
                             : ''}

@@ -235,7 +235,7 @@ export default function BomPartsTable({
                       {line.quantity?.toLocaleString() ?? '—'}
                     </td>
                     <td className="px-4 py-2.5 tabular-nums text-mk-ink-muted">
-                      {line.need_by?.trim() || '—'}
+                      {line.need_by?.trim() || '-'}
                     </td>
                     <td className="px-4 py-2.5 text-mk-ink-muted">{line.refdes || '—'}</td>
                     <td
