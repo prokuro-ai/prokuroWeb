@@ -127,8 +127,16 @@ export default function CartPanel({
                   : null
               const scheduleNotes = cartScheduleCallouts({
                 needBy: line.need_by,
-                leadDays: quoteLine?.lead_time_days ?? price?.lead_time_days ?? null,
-                availableQty: quoteLine?.available_quantity ?? price?.available_quantity ?? null,
+                leadDays:
+                  quoteLine?.lead_time_days ??
+                  price?.lead_time_days ??
+                  line.factory_lead_days ??
+                  null,
+                availableQty:
+                  quoteLine?.available_quantity ??
+                  price?.available_quantity ??
+                  line.total_avail ??
+                  null,
                 quantity: line.quantity,
               })
               // Every cart MPN can open the supplier site; buy happens there, not via Place order.

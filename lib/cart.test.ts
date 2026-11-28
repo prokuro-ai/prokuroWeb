@@ -77,6 +77,34 @@ describe('cart edits', () => {
     ])
   })
 
+  it('carries factory lead and stock from the BOM analyze line into the cart', () => {
+    const boards: Board[] = [
+      {
+        id: 'b1',
+        name: 'Board',
+        lines: [
+          line({
+            mpn: 'GRM188',
+            need_by: '2027-06-15',
+            factory_lead_days: 294,
+            total_avail: 0,
+            quantity: 10,
+          }),
+        ],
+      },
+    ]
+    const cart = boardToCart(boards[0], 1)
+    expect(cart[0]).toEqual(
+      expect.objectContaining({
+        need_by: '2027-06-15',
+        factory_lead_days: 294,
+        total_avail: 0,
+        quantity: 10,
+      }),
+    )
+    expect(cartLineFrom(buildCatalog(boards)[0], 10).factory_lead_days).toBe(294)
+  })
+
   it('carries the earliest need-by from BOM lines into the cart and catalog', () => {
     const boards: Board[] = [
       {

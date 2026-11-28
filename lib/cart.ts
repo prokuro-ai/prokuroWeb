@@ -30,6 +30,10 @@ export type CartLine = {
   fit: string | null
   /** Earliest need-by from the BOM(s) this line came from, when known. */
   need_by: string | null
+  /** Factory lead from the BOM analyze line, when known (schedule callouts without a quote). */
+  factory_lead_days: number | null
+  /** Tracked stock from the BOM analyze line, when known. */
+  total_avail: number | null
   quantity: number
 }
 
@@ -135,6 +139,28 @@ export function cleanNeedBy(value: string | null | undefined): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null
 }
 
+function cleanLeadDays(value: number | null | undefined): number | null {
+  return value != null && Number.isFinite(value) && value >= 0 ? value : null
+}
+
+function cleanAvail(value: number | null | undefined): number | null {
+  return value != null && Number.isFinite(value) && value >= 0 ? value : null
+}
+
+/** Prefer the longer lead when merging boards. */
+function mergeLeadDays(current: number | null, incoming: number | null): number | null {
+  if (current == null) return incoming
+  if (incoming == null) return current
+  return Math.max(current, incoming)
+}
+
+/** Prefer the tighter stock figure when merging boards. */
+function mergeAvail(current: number | null, incoming: number | null): number | null {
+  if (current == null) return incoming
+  if (incoming == null) return current
+  return Math.min(current, incoming)
+}
+
 export function cartLineFrom(
   part: {
     mpn: string
@@ -143,17 +169,24 @@ export function cartLineFrom(
     fit?: string | null
     footprint?: string | null
     need_by?: string | null
+    factory_lead_days?: number | null
+    total_avail?: number | null
+    /** Catalog parts carry the worst-risk analyze line here. */
+    line?: AnalyzedLine
   },
   quantity: number,
 ): CartLine {
   const mpn = part.mpn.trim()
+  const fromLine = part.line
   return {
     key: partKey(mpn),
     mpn,
-    manufacturer: part.manufacturer ?? null,
-    description: part.description ?? null,
-    fit: cleanFit(part.fit ?? part.footprint),
-    need_by: cleanNeedBy(part.need_by),
+    manufacturer: part.manufacturer ?? fromLine?.manufacturer ?? null,
+    description: part.description ?? fromLine?.description ?? null,
+    fit: cleanFit(part.fit ?? part.footprint ?? fromLine?.footprint),
+    need_by: cleanNeedBy(part.need_by ?? fromLine?.need_by),
+    factory_lead_days: cleanLeadDays(part.factory_lead_days ?? fromLine?.factory_lead_days),
+    total_avail: cleanAvail(part.total_avail ?? fromLine?.total_avail),
     quantity: Math.max(1, Math.round(quantity)),
   }
 }
@@ -168,6 +201,8 @@ export function addToCart(cart: CartLine[], additions: CartLine[]): CartLine[] {
       existing.description ??= add.description
       existing.fit = mergeFit(existing.fit, add.fit)
       existing.need_by = mergeNeedBy(existing.need_by, add.need_by)
+      existing.factory_lead_days = mergeLeadDays(existing.factory_lead_days, add.factory_lead_days)
+      existing.total_avail = mergeAvail(existing.total_avail, add.total_avail)
     } else {
       next.push({ ...add })
     }
@@ -200,6 +235,8 @@ export function boardToCart(board: Board, builds: number): CartLine[] {
       existing.quantity += item.quantity
       existing.fit = mergeFit(existing.fit, item.fit)
       existing.need_by = mergeNeedBy(existing.need_by, item.need_by)
+      existing.factory_lead_days = mergeLeadDays(existing.factory_lead_days, item.factory_lead_days)
+      existing.total_avail = mergeAvail(existing.total_avail, item.total_avail)
     } else perBoard.set(item.key, item)
   }
   return [...perBoard.values()]
