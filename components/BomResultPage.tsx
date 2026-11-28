@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import BomExportMenu from '@/components/BomExportMenu'
 import BomPartsTable from '@/components/BomPartsTable'
 import EditableBomTable from '@/components/EditableBomTable'
-import NeedByPrompt from '@/components/NeedByPrompt'
 import { useAuth } from '@/components/AuthProvider'
 import { appContainer, appPrimaryBtn, appToolbarBtn, appToolbarBtnOn } from '@/components/app/chrome'
 import { partKey } from '@/lib/cart'
@@ -58,7 +57,6 @@ export default function BomResultPage({ id }: BomResultPageProps) {
   const [substituteError, setSubstituteError] = useState<{ row: number; message: string } | null>(null)
   const [pollStalled, setPollStalled] = useState(false)
   const [pollEpoch, setPollEpoch] = useState(0)
-  const [needByPromptOpen, setNeedByPromptOpen] = useState(false)
 
   const tabTitle = !loaded
     ? PAGE.bom
@@ -85,8 +83,6 @@ export default function BomResultPage({ id }: BomResultPageProps) {
     result && (shouldPollBom(result) || result.lines.some(lineAwaitingPrice)),
   )
   const pendingKeyRef = useRef('')
-
-  const needByStorageKey = `needby-prompt:${id}`
 
   const applyRecord = useCallback((record: { summary: BomSummary; analyze: AnalyzeResult }) => {
     const nextVersion = record.summary.version ?? 1
@@ -178,11 +174,6 @@ export default function BomResultPage({ id }: BomResultPageProps) {
       cancelled = true
     }
   }, [authLoading, user, id, router, applyRecord])
-
-  // Need-by is Prokuro-side only (empty after upload). Toolbar opens the panel; no auto-open.
-  useEffect(() => {
-    if (!canWrite) setNeedByPromptOpen(false)
-  }, [canWrite])
 
   useEffect(() => {
     if (!user || !id || !needsPoll) {
@@ -361,15 +352,6 @@ export default function BomResultPage({ id }: BomResultPageProps) {
   const flagged = (result.summary.red_count ?? 0) + (result.summary.yellow_count ?? 0)
   const pendingCount = pendingLineCount(result)
   const price = bomPrice(result.lines)
-  const needByDates = [
-    ...new Set(
-      result.lines
-        .map((line) => line.need_by?.trim())
-        .filter((value): value is string => Boolean(value)),
-    ),
-  ]
-  const needByLabel =
-    needByDates.length === 0 ? null : needByDates.length === 1 ? needByDates[0] : 'mixed dates'
   // Nothing has come back yet, so the BOM is neither "Unscored" nor "Clear".
   const badge =
     pendingCount > 0 && flagged === 0 ? PENDING_BADGE : portfolioBadgeFromSummary(result.summary)
@@ -467,25 +449,9 @@ export default function BomResultPage({ id }: BomResultPageProps) {
                   ) : null}
                   <span className="mx-2 text-mk-line-strong">·</span>
                   {uploadedLabel}
-                  {needByLabel ? (
-                    <>
-                      <span className="mx-2 text-mk-line-strong">·</span>
-                      Need by {needByLabel}
-                    </>
-                  ) : null}
                 </p>
               </div>
               <div className="ml-auto flex shrink-0 items-center gap-2">
-                {canWrite ? (
-                  <button
-                    type="button"
-                    onClick={() => setNeedByPromptOpen(true)}
-                    aria-pressed={needByPromptOpen}
-                    className={needByPromptOpen ? appToolbarBtnOn : appToolbarBtn}
-                  >
-                    Need by
-                  </button>
-                ) : null}
                 {canWrite ? (
                   <button
                     type="button"
@@ -513,57 +479,6 @@ export default function BomResultPage({ id }: BomResultPageProps) {
                 results arrive.
               </p>
             </div>
-          ) : null}
-
-          {needByPromptOpen ? (
-            <div className="mb-6 overflow-hidden border border-mk-line">
-              <NeedByPrompt
-                bomId={id}
-                version={version}
-                canWrite={canWrite}
-                hasExistingDates={Boolean(needByLabel)}
-                onApplied={(record) => {
-                  try {
-                    sessionStorage.setItem(needByStorageKey, 'applied')
-                  } catch {
-                    /* ignore */
-                  }
-                  applyRecord(record)
-                  setNeedByPromptOpen(false)
-                }}
-                onPerPart={() => {
-                  try {
-                    sessionStorage.setItem(needByStorageKey, 'per_part')
-                  } catch {
-                    /* ignore */
-                  }
-                  setNeedByPromptOpen(false)
-                  setEditing(true)
-                }}
-                onSkip={() => {
-                  try {
-                    sessionStorage.setItem(needByStorageKey, 'skipped')
-                  } catch {
-                    /* ignore */
-                  }
-                  setNeedByPromptOpen(false)
-                }}
-              />
-            </div>
-          ) : canWrite && !needByLabel ? (
-            <button
-              type="button"
-              onClick={() => setNeedByPromptOpen(true)}
-              className="mb-6 flex w-full items-center justify-between gap-3 border border-mk-line bg-mk-raised px-4 py-3 text-left transition-colors hover:bg-mk-canvas"
-            >
-              <span>
-                <span className="block text-[13px] font-medium text-mk-ink">When do you need these parts?</span>
-                <span className="mt-0.5 block text-[12px] text-mk-ink-muted">
-                  Optional. Set a board date here, or per part in Edit.
-                </span>
-              </span>
-              <span className={appToolbarBtn}>Need by</span>
-            </button>
           ) : null}
 
           {editing ? (

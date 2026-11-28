@@ -39,7 +39,7 @@ function matchesFilter(line: AnalyzedLine, filter: FilterId): boolean {
   return lineRiskLevel(line) === filter
 }
 
-const COLS = ['Part', 'Manufacturer', 'Qty', 'Need by', 'Ref', 'Lifecycle', 'Stock', 'Lead', 'Duty', 'Cost', 'Risk'] as const
+const COLS = ['Part', 'Manufacturer', 'Qty', 'Ref', 'Lifecycle', 'Stock', 'Lead', 'Duty', 'Cost', 'Risk'] as const
 const COLUMN_COUNT = COLS.length
 
 export default function BomPartsTable({
@@ -233,9 +233,6 @@ export default function BomPartsTable({
                     </td>
                     <td className="px-4 py-2.5 text-right tabular-nums text-mk-ink-muted">
                       {line.quantity?.toLocaleString() ?? '—'}
-                    </td>
-                    <td className="px-4 py-2.5 tabular-nums text-mk-ink-muted">
-                      {line.need_by?.trim() || '-'}
                     </td>
                     <td className="px-4 py-2.5 text-mk-ink-muted">{line.refdes || '—'}</td>
                     <td
