@@ -81,4 +81,15 @@ describe('cartScheduleCallouts', () => {
       }),
     ).toEqual([])
   })
+
+  it('works from BOM analyze fields without a quote', () => {
+    expect(
+      cartScheduleCallouts({
+        needBy: soon,
+        leadDays: 294,
+        availableQty: 0,
+        quantity: 10,
+      }),
+    ).toEqual([`Won't make ${soon}`, 'Only 0 in stock for 10'])
+  })
 })
