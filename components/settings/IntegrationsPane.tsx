@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { appField, appGhostBtn, appPrimaryBtn } from '@/components/app/chrome'
+import { appGhostBtn, appPrimaryBtn } from '@/components/app/chrome'
 import { useTeam } from '@/hooks/use-team'
 import {
   deleteErpMapping,
@@ -178,8 +178,8 @@ export default function IntegrationsPane() {
         <div>
           <h3 className="text-[14px] font-medium text-mk-ink">ERP file import</h3>
           <p className="mt-1 text-[13px] text-mk-ink-muted">
-            Bring BOMs out of your ERP as CSV or Excel. Live sync is not available yet; you can request it
-            below.
+            Pick your default ERP for imports. File import is ready now; request live sync on a row if you
+            want us to build it.
           </p>
         </div>
 
@@ -190,50 +190,73 @@ export default function IntegrationsPane() {
           <p className="text-[13px] text-mk-ink-muted">Loading ERP settings…</p>
         ) : (
           <>
-            <label className="block max-w-sm">
-              <span className="mb-1.5 block text-[12px] font-medium text-mk-ink-subtle">Default ERP</span>
-              <select
-                value={erpPrefs.default_erp ?? 'other'}
-                disabled={!canManage || erpBusy === 'default'}
-                onChange={(e) => void setDefaultErp(e.target.value as ErpId)}
-                className={appField}
-              >
-                {ERP_PRESETS.map((preset) => (
-                  <option key={preset.id} value={preset.id}>
-                    {preset.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <div className="space-y-2">
-              {ERP_PRESETS.filter((preset) => preset.id !== 'other').map((preset) => {
+            <div
+              role="radiogroup"
+              aria-label="Default ERP for imports"
+              className="space-y-2"
+            >
+              {ERP_PRESETS.map((preset) => {
+                const isDefault = (erpPrefs.default_erp ?? 'other') === preset.id
                 const asked = requested.has(preset.id)
+                const canRequestLive = preset.id !== 'other'
                 return (
                   <div
                     key={preset.id}
-                    className="flex flex-wrap items-center gap-3 rounded-[8px] bg-mk-raised px-4 py-3"
+                    className={`flex flex-wrap items-center gap-3 rounded-[8px] px-4 py-3 ${
+                      isDefault
+                        ? 'bg-mk-raised ring-1 ring-mk-ink/15'
+                        : 'bg-mk-raised'
+                    }`}
                   >
-                    <div className="min-w-0 flex-1 basis-[12rem]">
-                      <p className="text-[13px] font-medium text-mk-ink">{preset.label}</p>
-                      <p className="text-[11px] text-mk-ink-subtle">File import ready</p>
-                    </div>
-                    {canManage ? (
-                      asked ? (
-                        <p className="text-[12px] text-mk-ink-muted">We&apos;ll reach out.</p>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={isDefault}
+                      disabled={!canManage || erpBusy === 'default'}
+                      onClick={() => {
+                        if (!isDefault) void setDefaultErp(preset.id)
+                      }}
+                      className="flex min-w-0 flex-1 basis-[12rem] items-start gap-3 text-left disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <span
+                        aria-hidden
+                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                          isDefault
+                            ? 'border-mk-ink bg-mk-ink'
+                            : 'border-mk-line-strong bg-mk-canvas'
+                        }`}
+                      >
+                        {isDefault ? (
+                          <span className="h-1.5 w-1.5 rounded-full bg-mk-canvas" />
+                        ) : null}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-medium text-mk-ink">
+                          {preset.label}
+                        </span>
+                        <span className="block text-[11px] text-mk-ink-subtle">
+                          {isDefault ? 'Default for imports · File import ready' : 'File import ready'}
+                        </span>
+                      </span>
+                    </button>
+                    {canRequestLive ? (
+                      canManage ? (
+                        asked ? (
+                          <p className="text-[12px] text-mk-ink-muted">We&apos;ll reach out.</p>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={erpBusy === `live-${preset.id}`}
+                            onClick={() => void requestLive(preset.id)}
+                            className={appGhostBtn}
+                          >
+                            {erpBusy === `live-${preset.id}` ? 'Saving…' : 'Request live sync'}
+                          </button>
+                        )
                       ) : (
-                        <button
-                          type="button"
-                          disabled={erpBusy === `live-${preset.id}`}
-                          onClick={() => void requestLive(preset.id)}
-                          className={appGhostBtn}
-                        >
-                          {erpBusy === `live-${preset.id}` ? 'Saving…' : 'Request live sync'}
-                        </button>
+                        <p className="text-[12px] text-mk-ink-subtle">Owner or admin only</p>
                       )
-                    ) : (
-                      <p className="text-[12px] text-mk-ink-subtle">Owner or admin only</p>
-                    )}
+                    ) : null}
                   </div>
                 )
               })}
