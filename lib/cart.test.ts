@@ -8,6 +8,7 @@ import {
   cartLineFrom,
   isPassive,
   parseStoredCart,
+  setCartNeedBy,
   setCartQuantity,
   type Board,
 } from '@/lib/cart'
@@ -140,6 +141,19 @@ describe('cart edits', () => {
         [cartLineFrom({ mpn: 'X', need_by: '2027-02-01' }, 1)],
       )[0].need_by,
     ).toBe('2027-02-01')
+  })
+
+  it('setCartNeedBy applies one date to every line or clears them', () => {
+    const cart = [
+      cartLineFrom({ mpn: 'A', need_by: '2027-01-01' }, 1),
+      cartLineFrom({ mpn: 'B', need_by: null }, 2),
+    ]
+    expect(setCartNeedBy(cart, '2027-06-15').map((line) => line.need_by)).toEqual([
+      '2027-06-15',
+      '2027-06-15',
+    ])
+    expect(setCartNeedBy(cart, null).every((line) => line.need_by === null)).toBe(true)
+    expect(setCartNeedBy(cart, 'bad-date').every((line) => line.need_by === null)).toBe(true)
   })
 
   it('drops stored carts that do not parse and treats a missing size as empty', () => {

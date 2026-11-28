@@ -224,6 +224,12 @@ export function setCartFit(cart: CartLine[], key: string, fit: string): CartLine
   return cart.map((line) => (line.key === key ? { ...line, fit: next } : line))
 }
 
+/** Set or clear need-by on every cart line (sourcing schedule date). */
+export function setCartNeedBy(cart: CartLine[], needBy: string | null | undefined): CartLine[] {
+  const next = cleanNeedBy(needBy)
+  return cart.map((line) => ({ ...line, need_by: next }))
+}
+
 export function boardToCart(board: Board, builds: number): CartLine[] {
   const perBoard = new Map<string, CartLine>()
   for (const line of board.lines) {

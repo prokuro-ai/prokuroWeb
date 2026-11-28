@@ -30,6 +30,7 @@ import {
   parseStoredCart,
   removeFromCart,
   setCartFit,
+  setCartNeedBy,
   setCartQuantity,
   type CartLine,
   type Suggestion,
@@ -470,6 +471,7 @@ export default function SourcingPage() {
             writeBlockedNote={writeBlockedNote}
             onQuantity={(key, quantity) => setCart((current) => setCartQuantity(current, key, quantity))}
             onFit={(key, fit) => setCart((current) => setCartFit(current, key, fit))}
+            onNeedBy={(needBy) => setCart((current) => setCartNeedBy(current, needBy))}
             onRemove={(key) => setCart((current) => removeFromCart(current, key))}
             onClear={() => {
               closePlan()

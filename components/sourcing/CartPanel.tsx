@@ -46,6 +46,7 @@ export default function CartPanel({
   writeBlockedNote,
   onQuantity,
   onFit,
+  onNeedBy,
   onRemove,
   onClear,
   onSource,
@@ -71,6 +72,7 @@ export default function CartPanel({
   writeBlockedNote: ReactNode
   onQuantity: (key: string, quantity: number) => void
   onFit: (key: string, fit: string) => void
+  onNeedBy: (needBy: string | null) => void
   onRemove: (key: string) => void
   onClear: () => void
   onSource: () => void
@@ -93,21 +95,50 @@ export default function CartPanel({
     for (const line of quote.lines ?? []) priced.set(line.mpn.trim().toUpperCase(), line)
   }
   const totalUnits = cart.reduce((sum, line) => sum + line.quantity, 0)
+  const sharedNeedBy =
+    cart.length > 0 && cart.every((line) => line.need_by === cart[0]!.need_by)
+      ? cart[0]!.need_by ?? ''
+      : ''
 
   return (
     <div className="space-y-4">
       <section className={appSheet} aria-labelledby="cart-heading">
-        <div className="flex items-baseline justify-between gap-2 border-b border-mk-line px-4 py-3">
-          <h2 id="cart-heading" className="mk-app-heading text-mk-ink">
-            Cart
-            <span className="ml-2 text-[13px] font-normal tabular-nums text-mk-ink-subtle">
-              {cart.length} {cart.length === 1 ? 'line' : 'lines'} · {totalUnits.toLocaleString()} pcs
-            </span>
-          </h2>
-          {cart.length > 0 ? (
-            <button type="button" onClick={onClear} className="text-[12px] text-mk-ink-subtle hover:text-mk-ink">
-              Clear
-            </button>
+        <div className="border-b border-mk-line px-4 py-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 id="cart-heading" className="mk-app-heading text-mk-ink">
+              Cart
+              <span className="ml-2 text-[13px] font-normal tabular-nums text-mk-ink-subtle">
+                {cart.length} {cart.length === 1 ? 'line' : 'lines'} · {totalUnits.toLocaleString()} pcs
+              </span>
+            </h2>
+            {cart.length > 0 ? (
+              <button type="button" onClick={onClear} className="text-[12px] text-mk-ink-subtle hover:text-mk-ink">
+                Clear
+              </button>
+            ) : null}
+          </div>
+          {cart.length > 0 && canWrite ? (
+            <label className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-mk-ink-subtle">
+              <span className="shrink-0 font-medium text-mk-ink">Need by</span>
+              <input
+                type="date"
+                aria-label="Need by date for this cart"
+                value={sharedNeedBy}
+                onChange={(event) => onNeedBy(event.target.value || null)}
+                className={`${appField} h-8 w-[10.5rem] px-2 text-[12px]`}
+              />
+              {sharedNeedBy ? (
+                <button
+                  type="button"
+                  onClick={() => onNeedBy(null)}
+                  className="text-[12px] text-mk-ink-subtle hover:text-mk-ink"
+                >
+                  Clear date
+                </button>
+              ) : (
+                <span>Optional. Used for schedule callouts on this cart.</span>
+              )}
+            </label>
           ) : null}
         </div>
 
