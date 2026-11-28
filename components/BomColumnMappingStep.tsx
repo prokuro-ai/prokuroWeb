@@ -2,7 +2,6 @@
 
 import AppMenu from '@/components/app/AppMenu'
 import { ModalNotice } from '@/components/AppModal'
-import { erpLabel } from '@/lib/erp'
 import type { ColumnMapping, ParseResult, WarningCode } from '@/lib/types'
 
 type BomColumnMappingStepProps = {
@@ -14,9 +13,6 @@ type BomColumnMappingStepProps = {
   preview: string[][]
   previewLoading?: boolean
   onMappingChange: (mapping: ColumnMapping[]) => void
-  sourceErp?: string | null
-  saveMapping?: boolean
-  onSaveMappingChange?: (value: boolean) => void
 }
 
 function warningCopy(code: WarningCode): string {
@@ -59,9 +55,6 @@ export default function BomColumnMappingStep({
   preview,
   previewLoading = false,
   onMappingChange,
-  sourceErp = null,
-  saveMapping = false,
-  onSaveMappingChange,
 }: BomColumnMappingStepProps) {
   const hasMpn = mapping.some((col) => col.canonical === 'mpn' && col.detectedFrom)
   const fileName = file?.name ?? parseResult.source_filename
@@ -87,7 +80,6 @@ export default function BomColumnMappingStep({
           {total !== parsed ? ` of ${total.toLocaleString()}` : ''} rows
           {confidence > 0 && confidence < 100 ? ` · ${confidence}% column match` : ''}
           {parseResult.sheet_name ? ` · ${parseResult.sheet_name}` : ''}
-          {sourceErp ? ` · ${erpLabel(sourceErp)}` : ''}
         </p>
       </div>
 
@@ -146,9 +138,7 @@ export default function BomColumnMappingStep({
       ) : null}
 
       <div>
-        <p className="mb-1 text-[13px] font-medium text-mk-ink">
-          {sourceErp ? `${erpLabel(sourceErp)} fields → Prokuro` : 'What each column is'}
-        </p>
+        <p className="mb-1 text-[13px] font-medium text-mk-ink">What each column is</p>
         <p className="mb-3 text-[12px] text-mk-ink-muted">
           Part number is required. Skip anything that is not a BOM field.
         </p>
@@ -178,18 +168,6 @@ export default function BomColumnMappingStep({
           })}
         </div>
       </div>
-
-      {sourceErp && sourceErp !== 'other' && onSaveMappingChange ? (
-        <label className="flex items-start gap-2 text-[13px] text-mk-ink">
-          <input
-            type="checkbox"
-            checked={saveMapping}
-            onChange={(e) => onSaveMappingChange(e.target.checked)}
-            className="mt-0.5"
-          />
-          <span>Save this mapping for future {erpLabel(sourceErp)} imports</span>
-        </label>
-      ) : null}
     </div>
   )
 }

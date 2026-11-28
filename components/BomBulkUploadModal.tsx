@@ -6,15 +6,7 @@ import { AppModal, ModalNotice } from '@/components/AppModal'
 import { appGhostBtn, appPrimaryBtn, appSelect } from '@/components/app/chrome'
 import BomColumnMappingStep from '@/components/BomColumnMappingStep'
 import BomGoogleSheetImport from '@/components/BomGoogleSheetImport'
-import ErpExportHowto from '@/components/erp/ErpExportHowto'
-import {
-  analyzeFile,
-  getErpPrefs,
-  parseFile,
-  patchErpPrefs,
-  saveBom,
-  saveErpMapping,
-} from '@/lib/api'
+import { analyzeFile, parseFile, saveBom } from '@/lib/api'
 import {
   buildColumnMappings,
   extractHeaders,
@@ -23,7 +15,6 @@ import {
   previewRows,
 } from '@/lib/columnMapping'
 import { ACCEPTED, formatFileSize } from '@/components/BomUploadDropzone'
-import { ERP_PRESETS, erpLabel, type ErpId } from '@/lib/erp'
 import { pendingLineCount, stillLookingUpLabel } from '@/lib/risk'
 import type { BomSummary, ColumnMapping, ParseResult } from '@/lib/types'
 
@@ -43,9 +34,7 @@ type QueueItem = {
 }
 
 type UploadStep = 'select' | 'mapping' | 'complete'
-/** Kept for BomsPage openers; mapped into a single source dropdown. */
-type TopTab = 'file' | 'erp'
-type SourceChoice = 'sheets' | ErpId
+type SourceChoice = 'file' | 'sheets'
 
 type BomBulkUploadModalProps = {
   open: boolean
@@ -53,20 +42,8 @@ type BomBulkUploadModalProps = {
   onComplete: (saved: BomSummary[]) => void
   accountId?: string | null
   canManage?: boolean
-  initialTab?: TopTab
-  initialErp?: ErpId | string | null
   /** Resume after Google OAuth from this modal. */
   initialSheets?: boolean
-}
-
-function initialSource(
-  tab: TopTab,
-  erp: ErpId | string | null | undefined,
-  preferSheets?: boolean,
-): SourceChoice {
-  if (preferSheets) return 'sheets'
-  if (tab === 'erp') return ((erp as ErpId) || 'other') as ErpId
-  return 'other'
 }
 
 function queueKey(file: File) {
@@ -87,8 +64,6 @@ export default function BomBulkUploadModal({
   onComplete,
   accountId,
   canManage = false,
-  initialTab = 'file',
-  initialErp = null,
   initialSheets = false,
 }: BomBulkUploadModalProps) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -107,15 +82,7 @@ export default function BomBulkUploadModal({
   const [mapping, setMapping] = useState<ColumnMapping[]>([])
   const [headers, setHeaders] = useState<string[]>([])
   const [preview, setPreview] = useState<string[][]>([])
-  const [source, setSource] = useState<SourceChoice>(() =>
-    initialSource(initialTab, initialErp, initialSheets),
-  )
-  const [howtoCollapsed, setHowtoCollapsed] = useState(true)
-  const [saveMapping, setSaveMapping] = useState(false)
-  const [savedMappings, setSavedMappings] = useState<Record<string, Record<string, string>>>({})
-
-  const activeErp: string | null =
-    source === 'sheets' || source === 'other' ? null : source
+  const [source, setSource] = useState<SourceChoice>(() => (initialSheets ? 'sheets' : 'file'))
 
   const reset = useCallback(() => {
     setStep('select')
@@ -131,38 +98,14 @@ export default function BomBulkUploadModal({
     setMapping([])
     setHeaders([])
     setPreview([])
-    setSource(initialSource(initialTab, initialErp, initialSheets))
-    setHowtoCollapsed(true)
-    setSaveMapping(false)
+    setSource(initialSheets ? 'sheets' : 'file')
     savedRef.current = []
-  }, [initialErp, initialTab, initialSheets])
+  }, [initialSheets])
 
   useEffect(() => {
     if (!open) return
-    setSource(initialSource(initialTab, initialErp, initialSheets))
-  }, [open, initialTab, initialErp, initialSheets])
-
-  useEffect(() => {
-    if (!open || !accountId) return
-    let cancelled = false
-    getErpPrefs(accountId)
-      .then((prefs) => {
-        if (cancelled) return
-        if (prefs.default_erp && initialTab === 'erp' && !initialErp) {
-          setSource(prefs.default_erp)
-        }
-        setHowtoCollapsed(prefs.howto_collapsed !== false)
-        const next: Record<string, Record<string, string>> = {}
-        for (const mapping of prefs.mappings) {
-          next[mapping.erp] = mapping.column_mapping
-        }
-        setSavedMappings(next)
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [open, accountId, initialErp, initialTab])
+    setSource(initialSheets ? 'sheets' : 'file')
+  }, [open, initialSheets])
 
   const handleClose = () => {
     if (parsing || confirming) return
@@ -204,7 +147,7 @@ export default function BomBulkUploadModal({
   }
 
   const beginMappingForFile = useCallback(
-    async (index: number, queue: QueueItem[], erp: string | null) => {
+    async (index: number, queue: QueueItem[]) => {
       if (index >= queue.length) {
         setStep('complete')
         onComplete(savedRef.current)
@@ -218,11 +161,7 @@ export default function BomBulkUploadModal({
       markItem(index, { status: 'mapping', error: undefined })
 
       try {
-        const saved = erp && savedMappings[erp] ? savedMappings[erp] : undefined
-        const result = await parseFile(item.file, {
-          sourceErp: erp,
-          columnMapping: saved,
-        })
+        const result = await parseFile(item.file)
         setAutoParse(result)
         setParseResult(result)
         setMapping(buildColumnMappings(result))
@@ -236,18 +175,18 @@ export default function BomBulkUploadModal({
             ? message
             : `${message} If the part number column is missing, pick it on the next screen when the file parses.`
         markItem(index, { status: 'failed', error: friendly })
-        await beginMappingForFile(index + 1, queue, erp)
+        await beginMappingForFile(index + 1, queue)
       } finally {
         setParsing(false)
       }
     },
-    [onComplete, savedMappings],
+    [onComplete],
   )
 
   const handleContinue = () => {
     if (items.length === 0) return
     savedRef.current = []
-    void beginMappingForFile(0, items, activeErp)
+    void beginMappingForFile(0, items)
   }
 
   const handleBackFromMapping = () => {
@@ -258,7 +197,6 @@ export default function BomBulkUploadModal({
     setHeaders([])
     setPreview([])
     setFileIndex(0)
-    setSaveMapping(false)
     setItems((prev) => prev.map((item) => ({ ...item, status: 'ready', error: undefined, saved: undefined })))
     savedRef.current = []
   }
@@ -283,40 +221,22 @@ export default function BomBulkUploadModal({
     markItem(fileIndex, { status: 'processing', error: undefined })
 
     try {
-      // Do not write default_erp here — picking a preset for one import must not
-      // overwrite the account default (set in onboarding / Settings).
-      if (accountId && saveMapping && activeErp && activeErp !== 'other') {
-        await saveErpMapping(accountId, activeErp, columnMapping).catch(() => {})
-      }
-
-      const analyzeResult = await analyzeFile(item.file, {
-        columnMapping,
-        sourceErp: activeErp,
-      })
-      const bom = await saveBom(item.file, analyzeResult, {
-        sourceErp: activeErp,
-        columnMapping,
-      })
+      const analyzeResult = await analyzeFile(item.file, { columnMapping })
+      const bom = await saveBom(item.file, analyzeResult, { columnMapping })
       savedRef.current.push(bom)
       markItem(fileIndex, {
         status: 'done',
         saved: bom,
         pendingCount: pendingLineCount(analyzeResult),
       })
-      await beginMappingForFile(fileIndex + 1, items, activeErp)
+      await beginMappingForFile(fileIndex + 1, items)
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Analysis failed'
       markItem(fileIndex, { status: 'failed', error: message })
-      await beginMappingForFile(fileIndex + 1, items, activeErp)
+      await beginMappingForFile(fileIndex + 1, items)
     } finally {
       setConfirming(false)
     }
-  }
-
-  const collapseHowto = async () => {
-    setHowtoCollapsed(true)
-    if (!accountId) return
-    await patchErpPrefs(accountId, { howto_collapsed: true }).catch(() => {})
   }
 
   const currentFile = items[fileIndex]?.file ?? null
@@ -332,10 +252,7 @@ export default function BomBulkUploadModal({
     const timer = window.setTimeout(async () => {
       setPreviewLoading(true)
       try {
-        const updated = await parseFile(currentFile, {
-          columnMapping,
-          sourceErp: activeErp,
-        })
+        const updated = await parseFile(currentFile, { columnMapping })
         setParseResult(updated)
         setHeaders(extractHeaders(updated))
         setPreview(previewRows(updated, 4))
@@ -347,7 +264,7 @@ export default function BomBulkUploadModal({
     }, PREVIEW_DEBOUNCE_MS)
 
     return () => window.clearTimeout(timer)
-  }, [step, autoParse, currentFile, mapping, activeErp])
+  }, [step, autoParse, currentFile, mapping])
 
   const doneCount = items.filter((item) => item.status === 'done').length
   const failedCount = items.filter((item) => item.status === 'failed').length
@@ -361,17 +278,14 @@ export default function BomBulkUploadModal({
           subtitle:
             source === 'sheets'
               ? 'Pick a Google Sheet, then confirm columns.'
-              : activeErp
-                ? `Export from ${erpLabel(activeErp)}, drop the file, then confirm columns.`
-                : 'Drop a CSV or Excel file, or pick a source above. Next you confirm columns.',
+              : 'Drop a CSV or Excel file. Next you confirm columns.',
         }
       : step === 'mapping'
         ? {
             eyebrow: items.length > 1 ? `Columns · ${fileIndex + 1} of ${items.length}` : 'Columns',
             title: 'Confirm columns',
-            subtitle: activeErp
-              ? `Mapped from ${erpLabel(activeErp)} field names. Part number is required. Fix any row below.`
-              : 'We guessed these from the header row. Part number is required. Skip anything that is not a BOM field.',
+            subtitle:
+              'We guessed these from the header row. Part number is required. Skip anything that is not a BOM field.',
           }
         : {
             eyebrow: 'Upload',
@@ -510,12 +424,8 @@ export default function BomBulkUploadModal({
                   }}
                   className={appSelect}
                 >
+                  <option value="file">CSV or Excel</option>
                   <option value="sheets">Google Sheets</option>
-                  {ERP_PRESETS.map((preset) => (
-                    <option key={preset.id} value={preset.id}>
-                      {preset.label}
-                    </option>
-                  ))}
                 </select>
                 <ChevronDown
                   className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mk-ink-subtle"
@@ -536,19 +446,7 @@ export default function BomBulkUploadModal({
                 <p className="text-[13px] text-mk-ink-muted">Sign in to open a Google Sheet.</p>
               )
             ) : (
-              <>
-                {source !== 'other' ? (
-                  <ErpExportHowto
-                    erp={source}
-                    collapsed={howtoCollapsed}
-                    onToggle={() => {
-                      if (howtoCollapsed) setHowtoCollapsed(false)
-                      else void collapseHowto()
-                    }}
-                  />
-                ) : null}
-                {dropzone}
-              </>
+              dropzone
             )}
           </div>
 
@@ -590,9 +488,6 @@ export default function BomBulkUploadModal({
           preview={preview}
           previewLoading={previewLoading}
           onMappingChange={setMapping}
-          sourceErp={activeErp}
-          saveMapping={saveMapping}
-          onSaveMappingChange={setSaveMapping}
         />
       ) : null}
 
