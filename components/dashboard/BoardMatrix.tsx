@@ -21,7 +21,7 @@ export default function BoardMatrix({ boards }: { boards: BoardTally[] }) {
   return (
     <section aria-label="Boards" className={appSheet}>
       <div className="flex items-baseline justify-between gap-4 px-4 py-3 sm:px-5">
-        <h2 className="text-[13px] font-medium text-mk-ink">Boards</h2>
+        <h2 className="mk-app-heading text-mk-ink">Boards</h2>
         <span className="text-[12px] tabular-nums text-mk-ink-subtle">{ranked.length.toLocaleString()}</span>
       </div>
       <div className="overflow-x-auto">

@@ -110,9 +110,9 @@ export default function CallsTable({
   return (
     <section aria-label="Calls this week" className={appSheet}>
       <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-        <h2 className="flex items-baseline gap-2 text-[13px] font-medium text-mk-ink">
+        <h2 className="mk-app-heading flex items-baseline gap-2 text-mk-ink">
           Calls
-          {count ? <span className="text-[12px] font-normal tabular-nums text-mk-ink-subtle">{count}</span> : null}
+          {count ? <span className="text-[12px] font-normal tabular-nums tracking-normal text-mk-ink-subtle">{count}</span> : null}
         </h2>
         {items.length > 0 ? (
           <nav className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Group calls">
