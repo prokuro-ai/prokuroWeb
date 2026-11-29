@@ -251,13 +251,13 @@
     text-wrap: balance;
   }
 
-  /* Product page titles. Names and filenames read badly in the display serif. */
+  /* Product page titles. Plex — not the display serif, not Geist display weight. */
   .mk-app-title-sans {
-    font-family: var(--font-mk-sans);
-    font-weight: 600;
-    font-size: var(--mk-text-xl);
-    line-height: 1.15;
-    letter-spacing: -0.025em;
+    font-family: var(--font-plex-sans), 'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+    font-weight: 500;
+    font-size: var(--mk-text-lg);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
   }
 
   .mk-app-heading {
