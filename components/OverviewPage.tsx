@@ -8,10 +8,29 @@ import PageLoading from '@/components/app/PageLoading'
 import { appPage, appPrimaryBtn } from '@/components/app/chrome'
 import ThisWeekView from '@/components/dashboard/ThisWeekView'
 import { useFlaggedLines } from '@/hooks/use-flagged-lines'
-import { mixTotal } from '@/lib/dashboard'
+import { atRisk, mixTotal } from '@/lib/dashboard'
 import { plural } from '@/lib/format'
 import { stillLookingUpLabel } from '@/lib/risk'
 import type { FlaggedLines } from '@/lib/types'
+
+function workLine(feed: FlaggedLines): string | null {
+  const flagged = atRisk(feed.account.mix)
+  const calls =
+    flagged === 0
+      ? null
+      : flagged === 1
+        ? '1 part needs a call'
+        : `${flagged.toLocaleString()} parts need a call`
+  const missing = feed.boards.filter((board) => (board.missesNeedBy ?? 0) > 0).length
+  const dates =
+    missing === 0
+      ? null
+      : missing === 1
+        ? '1 board misses its date'
+        : `${missing.toLocaleString()} boards miss a date`
+  const line = [calls, dates].filter(Boolean).join('. ')
+  return line || null
+}
 
 function statusLine(feed: FlaggedLines): string {
   const { mix } = feed.account
@@ -26,6 +45,7 @@ function OverviewView() {
   const router = useRouter()
   const { feed, loading, error } = useFlaggedLines()
   const hasBoms = (feed?.boards.length ?? 0) > 0
+  const headline = feed && hasBoms ? workLine(feed) : null
 
   return (
     <div className={appPage}>
@@ -35,7 +55,8 @@ function OverviewView() {
         description={
           feed && hasBoms ? (
             <>
-              {statusLine(feed)}
+              {headline ? <span className="block text-mk-ink">{headline}</span> : null}
+              <span className="mt-1 block">{statusLine(feed)}</span>
               {error ? <span className="block text-mk-amber">Could not refresh. Showing the last load.</span> : null}
             </>
           ) : undefined

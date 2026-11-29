@@ -96,22 +96,10 @@ describe('OverviewPage', () => {
 
   it('summarises every part, not just the capped calls', () => {
     render(<OverviewPage />)
+    expect(screen.getByText('15 parts need a call. 1 board misses its date')).toBeTruthy()
     expect(screen.getByText('3 BOMs · 160 parts · 5 still looking up')).toBeTruthy()
-    const account = screen.getByRole('region', { name: 'Account' })
-    expect(within(account).getByText('15')).toBeTruthy()
-    expect(within(account).getByText('parts need a call')).toBeTruthy()
-    expect(within(account).getByText('9% of 160')).toBeTruthy()
-    expect(within(account).getByText('1 board misses its date')).toBeTruthy()
-  })
-
-  it('shows whole-account exceptions against scored parts, zeros included', () => {
-    render(<OverviewPage />)
-    const account = screen.getByRole('region', { name: 'Account' })
-    const noAlt = within(account).getByText('No alternate on file').closest('li')!
-    expect(within(noAlt).getByText('31')).toBeTruthy()
-    expect(noAlt.getAttribute('title')).toBe('20% of 155 scored parts')
-    const entity = within(account).getByText('Entity list hit').closest('li')!
-    expect(within(entity).getByText('0')).toBeTruthy()
+    expect(screen.queryByText('Entity list hit')).toBeNull()
+    expect(screen.queryByText('9% of 160')).toBeNull()
   })
 
   it('ranks boards by share of parts needing a call, clear boards last', () => {

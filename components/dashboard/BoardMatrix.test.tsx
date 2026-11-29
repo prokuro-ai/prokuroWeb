@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import BoardMatrix from '@/components/dashboard/BoardMatrix'
 import type { BoardTally, LineTally } from '@/lib/types'
@@ -57,5 +58,21 @@ describe('BoardMatrix', () => {
     expect(within(bare).getAllByText('—').length).toBeGreaterThan(0)
     expect(within(bare).queryByText(/^\$/)).toBeNull()
     expect(within(bare).queryByText('$0.00')).toBeNull()
+  })
+
+  it('pages a long board list instead of rendering every row', async () => {
+    const boards = Array.from({ length: 30 }, (_, index) =>
+      board(`bom-${index}`, `Board ${String(index).padStart(2, '0')}`, tally({ green: 1 })),
+    )
+    render(<BoardMatrix boards={boards} />)
+    const table = screen.getByRole('region', { name: 'Boards' })
+    expect(within(table).getAllByRole('link')).toHaveLength(25)
+    expect(within(table).queryByRole('link', { name: 'Board 25' })).toBeNull()
+    expect(within(table).getByText('1–25 of 30')).toBeTruthy()
+
+    await userEvent.setup().click(within(table).getByRole('button', { name: 'Next' }))
+    expect(within(table).getAllByRole('link')).toHaveLength(5)
+    expect(within(table).getByRole('link', { name: 'Board 25' })).toBeTruthy()
+    expect(within(table).getByText('26–30 of 30')).toBeTruthy()
   })
 })

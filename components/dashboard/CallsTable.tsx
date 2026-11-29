@@ -1,8 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { appColHead, appTextBtn } from '@/components/app/chrome'
-import Panel from '@/components/dashboard/Panel'
+import { appColHead, appSheet, appTextBtn } from '@/components/app/chrome'
 import { leadLabel, lineStatusLabel, riskTone, stockHot, stockLabel } from '@/lib/bomLineDisplay'
 import { BUYER_JOB_LABEL, BUYER_JOB_ORDER, buyerJob } from '@/lib/buyerJob'
 import { decisionHeadline } from '@/lib/decision'
@@ -20,8 +19,6 @@ const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
   { id: 'job', label: 'By job' },
   { id: 'bom', label: 'By BOM' },
 ]
-
-const cols = 'mk:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_5.5rem_8rem_4.5rem_6.5rem_4rem_5.5rem]'
 
 type Group = { key: string; label: string | null; rows: FlaggedLineItem[] }
 
@@ -48,42 +45,37 @@ function CallRow({ item, showBom }: { item: FlaggedLineItem; showBom: boolean })
   const missesDate = Boolean(needBy) && leadMissesNeedBy(line)
 
   return (
-    <Link
-      href={`/bom/${encodeURIComponent(item.bomId)}?line=${item.line.row_index}`}
-      className={`group grid grid-cols-1 items-center gap-2 border-b border-mk-line px-4 py-3.5 text-[13px] last:border-b-0 hover:bg-mk-raised/70 mk:gap-4 mk:px-5 mk:py-3 ${cols}`}
-    >
-      <span className="min-w-0">
-        <span className="line-clamp-2 text-[14px] font-medium leading-snug text-mk-ink group-hover:text-mk-accent">
+    <tr className="border-b border-mk-line last:border-b-0 hover:bg-mk-raised/70">
+      <td className="max-w-[18rem] px-4 py-2.5 sm:px-5">
+        <Link
+          href={`/bom/${encodeURIComponent(item.bomId)}?line=${item.line.row_index}`}
+          className="block truncate font-medium text-mk-ink hover:text-mk-accent"
+        >
           {decisionHeadline(line)}
-        </span>
-        <span className="mt-1 block truncate text-[12px] text-mk-ink-subtle">
+        </Link>
+        <span className="mt-0.5 block truncate text-[12px] text-mk-ink-subtle">
           {line.mpn || '—'}
           {line.manufacturer ? ` · ${line.manufacturer}` : null}
         </span>
-      </span>
-      <span className="min-w-0 truncate text-mk-ink-muted">{showBom ? item.bomName : line.refdes || '—'}</span>
-      <span className="tabular-nums text-mk-ink mk:text-right">
-        <span className="text-mk-ink-subtle mk:hidden">List price </span>
-        <span>{extended == null ? '—' : money(extended)}</span>
-      </span>
-      <span className={missesDate ? 'text-mk-red' : 'text-mk-ink-muted'}>
-        <span className="text-mk-ink-subtle mk:hidden">Need-by </span>
-        <span>{missesDate ? `Misses ${needBy}` : needBy || '—'}</span>
-      </span>
-      <span className={life === 'EOL' || life === 'NRND' ? 'text-mk-red' : 'text-mk-ink-muted'}>
-        <span className="text-mk-ink-subtle mk:hidden">Lifecycle </span>
+      </td>
+      <td className="max-w-[10rem] truncate px-4 py-2.5 text-mk-ink-muted">{showBom ? item.bomName : line.refdes || '—'}</td>
+      <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums text-mk-ink">
+        {extended == null ? '—' : money(extended)}
+      </td>
+      <td className={`whitespace-nowrap px-4 py-2.5 tabular-nums ${missesDate ? 'font-medium text-mk-red' : 'text-mk-ink-muted'}`}>
+        {missesDate ? `Misses ${needBy}` : needBy || '—'}
+      </td>
+      <td className={`whitespace-nowrap px-4 py-2.5 ${life === 'EOL' || life === 'NRND' ? 'text-mk-red' : 'text-mk-ink-muted'}`}>
         {life}
-      </span>
-      <span className={`tabular-nums mk:text-right ${stockHot(line) ? 'text-mk-red' : 'text-mk-ink-muted'}`}>
-        <span className="text-mk-ink-subtle mk:hidden">Stock </span>
+      </td>
+      <td className={`whitespace-nowrap px-4 py-2.5 text-right tabular-nums ${stockHot(line) ? 'text-mk-red' : 'text-mk-ink-muted'}`}>
         {stockLabel(line)}
-      </span>
-      <span className={`tabular-nums mk:text-right ${isLongLead(line) ? 'text-mk-amber' : 'text-mk-ink-muted'}`}>
-        <span className="text-mk-ink-subtle mk:hidden">Lead </span>
+      </td>
+      <td className={`whitespace-nowrap px-4 py-2.5 text-right tabular-nums ${isLongLead(line) ? 'text-mk-amber' : 'text-mk-ink-muted'}`}>
         {leadLabel(line)}
-      </span>
-      <span className={`font-medium ${riskTone(risk)}`}>{lineStatusLabel(line)}</span>
-    </Link>
+      </td>
+      <td className={`whitespace-nowrap px-4 py-2.5 font-medium sm:pr-5 ${riskTone(risk)}`}>{lineStatusLabel(line)}</td>
+    </tr>
   )
 }
 
@@ -116,21 +108,23 @@ export default function CallsTable({
         : 'Nothing needs a call this week.'
 
   return (
-    <Panel
-      title="Calls this week"
-      count={count}
-      actions={
-        items.length > 0 ? (
-          <nav className="flex w-full max-w-full items-center rounded-[8px] bg-mk-raised p-0.5 sm:w-fit" aria-label="Group calls">
+    <section aria-label="Calls this week" className={appSheet}>
+      <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <h2 className="flex items-baseline gap-2 text-[13px] font-medium text-mk-ink">
+          Calls
+          {count ? <span className="text-[12px] font-normal tabular-nums text-mk-ink-subtle">{count}</span> : null}
+        </h2>
+        {items.length > 0 ? (
+          <nav className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Group calls">
             {GROUP_OPTIONS.map((option) => (
               <button
                 key={option.id}
                 type="button"
                 onClick={() => setGroupBy(option.id)}
                 aria-pressed={groupBy === option.id}
-                className={`flex-1 rounded-[6px] px-2 py-1 text-center text-[12px] font-medium transition-colors sm:flex-none sm:px-2.5 ${
+                className={`pb-0.5 text-[12px] transition-colors ${
                   groupBy === option.id
-                    ? 'bg-mk-canvas text-mk-ink shadow-[0_1px_2px_rgb(15_27_45/10%)]'
+                    ? 'border-b border-mk-ink font-semibold text-mk-ink'
                     : 'text-mk-ink-subtle hover:text-mk-ink'
                 }`}
               >
@@ -138,45 +132,76 @@ export default function CallsTable({
               </button>
             ))}
           </nav>
-        ) : undefined
-      }
-    >
+        ) : null}
+      </div>
       {items.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+        <div className="border-t border-mk-line px-6 py-10 text-center">
           <p className="text-[13px] text-mk-ink-muted">{empty}</p>
-          <Link href="/boms" className={appTextBtn}>
+          <Link href="/boms" className={`${appTextBtn} mt-3`}>
             Open BOMs
           </Link>
         </div>
       ) : (
-        <>
-          <div className={`hidden gap-4 border-b border-mk-line px-5 py-2.5 mk:grid ${cols}`}>
-            <span className={appColHead}>Call</span>
-            <span className={appColHead}>{groupBy === 'bom' ? 'Ref' : 'BOM'}</span>
-            <span className={`${appColHead} text-right`} title="At current breaks, for the quantity on the line.">
-              List price
-            </span>
-            <span className={appColHead}>Need-by</span>
-            <span className={appColHead}>Lifecycle</span>
-            <span className={`${appColHead} text-right`}>Stock</span>
-            <span className={`${appColHead} text-right`}>Lead</span>
-            <span className={appColHead}>Risk</span>
-          </div>
-          {groups.map((group) => (
-            <div key={group.key}>
-              {group.label ? (
-                <div className="flex items-baseline gap-2 border-b border-mk-line bg-mk-raised px-4 py-2 mk:px-5">
-                  <span className="text-[12px] font-semibold text-mk-ink">{group.label}</span>
-                  <span className="text-[12px] tabular-nums text-mk-ink-subtle">{group.rows.length}</span>
-                </div>
-              ) : null}
-              {group.rows.map((item) => (
-                <CallRow key={`${item.bomId}-${item.line.row_index}`} item={item} showBom={groupBy !== 'bom'} />
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[920px] border-collapse text-left text-[13px]">
+            <thead>
+              <tr className="border-y border-mk-line">
+                <th scope="col" className={`${appColHead} px-4 py-2.5 sm:px-5`}>
+                  Call
+                </th>
+                <th scope="col" className={`${appColHead} px-4 py-2.5`}>
+                  {groupBy === 'bom' ? 'Ref' : 'BOM'}
+                </th>
+                <th
+                  scope="col"
+                  title="At current breaks, for the quantity on the line."
+                  className={`${appColHead} px-4 py-2.5 text-right`}
+                >
+                  List price
+                </th>
+                <th scope="col" className={`${appColHead} px-4 py-2.5`}>
+                  Need-by
+                </th>
+                <th scope="col" className={`${appColHead} px-4 py-2.5`}>
+                  Lifecycle
+                </th>
+                <th scope="col" className={`${appColHead} px-4 py-2.5 text-right`}>
+                  Stock
+                </th>
+                <th scope="col" className={`${appColHead} px-4 py-2.5 text-right`}>
+                  Lead
+                </th>
+                <th scope="col" className={`${appColHead} px-4 py-2.5 sm:pr-5`}>
+                  Risk
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((group) => (
+                <GroupRows key={group.key} group={group} showBom={groupBy !== 'bom'} />
               ))}
-            </div>
-          ))}
-        </>
+            </tbody>
+          </table>
+        </div>
       )}
-    </Panel>
+    </section>
+  )
+}
+
+function GroupRows({ group, showBom }: { group: Group; showBom: boolean }) {
+  return (
+    <>
+      {group.label ? (
+        <tr className="border-b border-mk-line">
+          <th scope="colgroup" colSpan={8} className="bg-mk-canvas px-4 py-2 text-left text-[12px] font-medium text-mk-ink-muted sm:px-5">
+            {group.label}
+            <span className="ml-2 tabular-nums text-mk-ink-subtle">{group.rows.length}</span>
+          </th>
+        </tr>
+      ) : null}
+      {group.rows.map((item) => (
+        <CallRow key={`${item.bomId}-${item.line.row_index}`} item={item} showBom={showBom} />
+      ))}
+    </>
   )
 }
