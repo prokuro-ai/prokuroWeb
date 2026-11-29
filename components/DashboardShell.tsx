@@ -143,10 +143,10 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           <Link
             key={item.href}
             href={item.href}
-            className={`rounded-[8px] px-3 py-2 text-[length:var(--mk-text-sm)] tracking-[-0.015em] transition-colors ${
+            className={`rounded-[8px] px-3 py-2.5 text-[length:var(--mk-text-sm)] tracking-[-0.015em] transition-[background-color,color] duration-[160ms] ease-[var(--ease-mk-out)] ${
               active
-                ? 'bg-mk-raised font-semibold text-mk-ink'
-                : 'font-medium text-mk-ink-muted hover:bg-mk-raised/70 hover:text-mk-ink'
+                ? 'bg-mk-ink font-semibold text-mk-canvas'
+                : 'font-medium text-mk-ink-muted hover:bg-mk-canvas hover:text-mk-ink'
             }`}
             onClick={() => setMobileOpen(false)}
           >
@@ -233,7 +233,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
       ) : null}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[min(16.5rem,86vw)] flex-col bg-mk-raised transition-transform duration-200 mk:static mk:w-56 mk:translate-x-0 xl:w-60 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-[min(16.5rem,86vw)] flex-col border-r border-mk-line bg-mk-raised transition-transform duration-200 mk:static mk:w-56 mk:translate-x-0 xl:w-60 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full mk:translate-x-0'
         }`}
       >
