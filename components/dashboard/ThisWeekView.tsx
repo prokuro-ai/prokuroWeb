@@ -6,7 +6,7 @@ export default function ThisWeekView({ feed }: { feed: FlaggedLines }) {
   const { account } = feed
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 mk:space-y-8">
       <BoardMatrix boards={feed.boards} />
       <CallsTable
         items={feed.items}

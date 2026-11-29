@@ -51,13 +51,16 @@ function OverviewView() {
     <div className={appPage}>
       <PageHeader
         title="What to do this week"
-        serif
         description={
           feed && hasBoms ? (
             <>
-              {headline ? <span className="block text-mk-ink">{headline}</span> : null}
-              <span className="mt-1 block">{statusLine(feed)}</span>
-              {error ? <span className="block text-mk-amber">Could not refresh. Showing the last load.</span> : null}
+              {headline ? (
+                <span className="block text-[15px] font-medium leading-snug text-mk-ink">{headline}</span>
+              ) : null}
+              <span className="mt-1.5 block text-mk-ink-subtle">{statusLine(feed)}</span>
+              {error ? (
+                <span className="mt-1 block text-mk-amber">Could not refresh. Showing the last load.</span>
+              ) : null}
             </>
           ) : undefined
         }
