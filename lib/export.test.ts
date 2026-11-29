@@ -5,6 +5,7 @@ import {
   baseFilename,
   buildAnalyzeExportCsv,
   escapeCsvField,
+  PDF_DUTY_CAVEAT,
   sheetNameFromFilename,
 } from '@/lib/export'
 import type { AnalyzeResult, AnalyzedLine } from '@/lib/types'
@@ -111,5 +112,14 @@ describe('sheetNameFromFilename', () => {
     expect(
       sheetNameFromFilename({ ...sampleResult, source_filename: 'bad[name]:test?.csv' }),
     ).toBe('bad name  test')
+  })
+})
+
+describe('PDF_DUTY_CAVEAT', () => {
+  it('states duty is a planning estimate, not a customs filing', () => {
+    expect(PDF_DUTY_CAVEAT).toMatch(/planning estimate/i)
+    expect(PDF_DUTY_CAVEAT).toMatch(/HTS/)
+    expect(PDF_DUTY_CAVEAT).toMatch(/Section 301/)
+    expect(PDF_DUTY_CAVEAT).toMatch(/not a customs filing/i)
   })
 })
