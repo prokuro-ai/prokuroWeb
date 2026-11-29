@@ -7,6 +7,7 @@ const CANONICAL_FIELDS: { canonical: string; label: string }[] = [
   { canonical: 'refdes', label: 'Reference Designator' },
   { canonical: 'description', label: 'Description' },
   { canonical: 'footprint', label: 'Footprint' },
+  { canonical: 'country_of_origin', label: 'Country of origin' },
 ]
 
 function detectedHeaderForCanonical(
@@ -96,6 +97,7 @@ function previewValueForCanonical(
   if (canonical === 'refdes') return line.refdes ?? '-'
   if (canonical === 'description') return line.description ?? '-'
   if (canonical === 'footprint') return line.footprint ?? '-'
+  if (canonical === 'country_of_origin') return line.country_of_origin ?? '-'
   return '-'
 }
 

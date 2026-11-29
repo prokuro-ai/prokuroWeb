@@ -119,6 +119,7 @@ export interface BomLine {
   refdes: string | null
   description: string | null
   footprint: string | null
+  country_of_origin?: string | null
   aml_candidates: string[]
   extras: Record<string, string>
 }
