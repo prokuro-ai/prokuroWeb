@@ -2,7 +2,7 @@
 
 import { useEffect, type ReactNode } from 'react'
 import { BadgeCheck, CreditCard, Plug, User, Users, X } from 'lucide-react'
-import { appSheet } from '@/components/app/chrome'
+import { appIconBtn, appSheet } from '@/components/app/chrome'
 import BillingPane from './BillingPane'
 import IntegrationsPane from './IntegrationsPane'
 import PlanPane from './PlanPane'
@@ -94,12 +94,7 @@ export default function SettingsModal({
             <h2 id="settings-title" className="mk-app-heading text-mk-ink">
               {PANE_TITLE[pane]}
             </h2>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-[8px] p-1.5 text-mk-ink-subtle transition-colors hover:bg-mk-raised hover:text-mk-ink"
-              aria-label="Close settings"
-            >
+            <button type="button" onClick={onClose} className={appIconBtn} aria-label="Close settings">
               <X className="h-4 w-4" />
             </button>
           </div>

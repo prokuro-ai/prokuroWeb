@@ -4,7 +4,7 @@ import type { KeyboardEvent } from 'react'
 import { Minus, Plus } from 'lucide-react'
 
 const STEP_BTN =
-  'flex w-7 items-center justify-center text-mk-ink-subtle transition-colors hover:bg-mk-raised hover:text-mk-ink disabled:pointer-events-none disabled:opacity-35'
+  'flex w-7 items-center justify-center text-mk-ink-subtle transition-[background-color,color,opacity] duration-[160ms] ease-[var(--ease-mk-out)] hover:bg-mk-raised hover:text-mk-ink disabled:pointer-events-none disabled:opacity-50'
 
 /** Whole-number quantity with − / + steppers. `value` is the raw text so the field can be cleared while typing. */
 export default function QtyInput({

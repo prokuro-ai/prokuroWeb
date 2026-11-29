@@ -19,10 +19,10 @@ type DeleteBomButtonProps = {
 const CONFIRM_WORD = 'delete'
 
 const btnDanger =
-  'inline-flex items-center gap-1.5 border border-red-200 bg-white px-3.5 py-1.5 text-[13px] font-medium text-red-700 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60'
+  'inline-flex min-h-10 items-center gap-1.5 rounded-[8px] border border-mk-red/25 bg-mk-canvas px-3.5 py-2 text-[13px] font-medium text-mk-red transition-[background-color,color,border-color,opacity] duration-[160ms] ease-[var(--ease-mk-out)] hover:bg-mk-red/5 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mk-accent/35 focus-visible:ring-offset-2 focus-visible:ring-offset-mk-canvas'
 
 const btnGhost =
-  'inline-flex items-center gap-1.5 px-2 py-1 text-[12px] font-medium text-red-600 transition-colors hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60'
+  'inline-flex min-h-9 items-center gap-1.5 rounded-[8px] px-2.5 py-1.5 text-[13px] font-medium text-mk-red transition-[color,opacity] duration-[160ms] ease-[var(--ease-mk-out)] hover:text-mk-red/80 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mk-accent/35'
 
 export function DeleteBomButton({
   bomId,

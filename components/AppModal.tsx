@@ -2,7 +2,7 @@
 
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { appSheet } from '@/components/app/chrome'
+import { appIconBtn, appSheet } from '@/components/app/chrome'
 
 const WIDTH = {
   md: 'max-w-lg',
@@ -59,12 +59,7 @@ export function AppModal({
             {subtitle ? <p className="mt-1 text-[13px] text-mk-ink-muted">{subtitle}</p> : null}
           </div>
           {!closeDisabled ? (
-            <button
-              type="button"
-              onClick={onClose}
-              className="shrink-0 rounded-[8px] p-1.5 text-mk-ink-subtle transition-colors hover:bg-mk-raised hover:text-mk-ink"
-              aria-label="Close"
-            >
+            <button type="button" onClick={onClose} className={appIconBtn} aria-label="Close">
               <X className="h-4 w-4" />
             </button>
           ) : null}
