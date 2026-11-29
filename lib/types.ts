@@ -68,6 +68,14 @@ export interface LineTally {
 export interface BoardTally extends LineTally {
   bomId: string
   bomName: string
+  /** Sum of in-stock extended list prices. Absent when no line priced. */
+  listPrice?: number | null
+  /** In-stock lines with no usable price. Counted, never shown as $0. */
+  listPriceUnpriced?: number
+  /** Earliest `YYYY-MM-DD` on the board. */
+  needBy?: string | null
+  /** Lines whose lead misses their own need-by. */
+  missesNeedBy?: number
 }
 
 export interface FlaggedLines {

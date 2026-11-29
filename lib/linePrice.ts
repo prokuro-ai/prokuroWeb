@@ -1,4 +1,3 @@
-import { money } from '@/lib/purchaseDisplay'
 import type { AnalyzedLine } from '@/lib/types'
 
 export type PriceBreak = { quantity: number; unit_price: number }
@@ -45,17 +44,4 @@ export function lineAwaitingPrice(line: AnalyzedLine): boolean {
   const match = line.match_status?.toLowerCase() ?? ''
   if (match !== 'exact' && match !== 'fuzzy') return false
   return line.price_breaks == null
-}
-
-/** One clause for the alternate card. No savings claim when the current line has no price. */
-export function substituteCostNote(
-  lineExtended: number | null,
-  alternateExtended: number | null | undefined,
-): string | null {
-  if (alternateExtended == null || !Number.isFinite(alternateExtended)) return null
-  if (lineExtended == null) return `${money(alternateExtended)} at your qty`
-  const delta = lineExtended - alternateExtended
-  if (Math.abs(delta) < 0.01) return 'Same price'
-  if (delta > 0) return `Saves ${money(delta)}`
-  return `Costs ${money(-delta)} more`
 }

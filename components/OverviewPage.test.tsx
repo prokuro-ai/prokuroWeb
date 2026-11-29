@@ -60,10 +60,29 @@ const feed: FlaggedLines = {
   boards: [
     board('bom-quiet', 'Quiet Board', tally({ yellow: 5, green: 95 })),
     board('bom-clear', 'Clear Board', tally({ green: 40 })),
-    board('bom-hot', 'Hot Board', tally({ red: 4, yellow: 6, green: 5, pending: 5 }, { outOfStock: 4 })),
+    {
+      ...board('bom-hot', 'Hot Board', tally({ red: 4, yellow: 6, green: 5, pending: 5 }, { outOfStock: 4 })),
+      needBy: '2026-06-01',
+      missesNeedBy: 2,
+      listPrice: 12.5,
+      listPriceUnpriced: 1,
+    },
   ],
   items: [
-    item('bom-hot', 'Hot Board', line(3, 'LM7805CT', 'red', { lifecycle_status: 'eol' })),
+    item(
+      'bom-hot',
+      'Hot Board',
+      line(3, 'LM7805CT', 'red', {
+        lifecycle_status: 'eol',
+        quantity: 100,
+        total_avail: 0,
+        need_by: '2020-01-01',
+        price_breaks: [
+          { quantity: 1, unit_price: 0.25 },
+          { quantity: 100, unit_price: 0.125 },
+        ],
+      }),
+    ),
     item('bom-quiet', 'Quiet Board', line(7, 'STM32F103', 'yellow', { availability_status: 'outofstock' })),
   ],
 }
@@ -82,6 +101,7 @@ describe('OverviewPage', () => {
     expect(within(account).getByText('15')).toBeTruthy()
     expect(within(account).getByText('parts need a call')).toBeTruthy()
     expect(within(account).getByText('9% of 160')).toBeTruthy()
+    expect(within(account).getByText('1 board misses its date')).toBeTruthy()
   })
 
   it('shows whole-account exceptions against scored parts, zeros included', () => {
@@ -101,6 +121,12 @@ describe('OverviewPage', () => {
       .getAllByRole('link')
       .map((link) => link.textContent)
     expect(names).toEqual(['Hot Board', 'Quiet Board', 'Clear Board'])
+    const hot = within(boards).getByRole('link', { name: 'Hot Board' }).closest('tr')!
+    expect(within(hot).getByText('2026-06-01')).toBeTruthy()
+    expect(within(hot).getByText('$12.50')).toBeTruthy()
+    const quiet = within(boards).getByRole('link', { name: 'Quiet Board' }).closest('tr')!
+    expect(within(quiet).queryByText(/^\$/)).toBeNull()
+    expect(within(boards).queryByText('$0.00')).toBeNull()
   })
 
   it('lists calls with the capped total and groups them by job', async () => {
@@ -108,6 +134,8 @@ describe('OverviewPage', () => {
     const calls = screen.getByRole('region', { name: 'Calls this week' })
     expect(within(calls).getByText('2 of 15')).toBeTruthy()
     expect(within(calls).getByText('LM7805CT · Acme')).toBeTruthy()
+    expect(within(calls).getByText('$12.50')).toBeTruthy()
+    expect(within(calls).getByText('Misses 2020-01-01')).toBeTruthy()
 
     await userEvent.setup().click(within(calls).getByRole('button', { name: 'By job' }))
     expect(within(calls).getByText('Going obsolete')).toBeTruthy()

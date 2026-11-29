@@ -1,5 +1,6 @@
 import { getIdToken } from './auth'
 import { uploadEndpoint } from './gateway-url'
+import { isSpecMatch, type SpecMatch } from './specMatch'
 import type {
   AnalyzedLine,
   AnalyzeResult,
@@ -230,6 +231,20 @@ export async function putBom(
   return body as BomRecord
 }
 
+export async function fetchSpecMatches(mpn: string, quantity: number): Promise<SpecMatch[]> {
+  const res = await fetch('/api/parts/spec-matches', {
+    method: 'POST',
+    headers: { ...(await authHeaders()), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mpn, quantity }),
+  })
+  if (!res.ok) throw new Error('spec matches unavailable')
+  const body = await readJsonBody(res)
+  if (!body || typeof body !== 'object' || !('matches' in body)) return []
+  const matches = (body as { matches: unknown }).matches
+  if (!Array.isArray(matches)) return []
+  return matches.filter(isSpecMatch)
+}
+
 export async function patchBomLine(
   id: string,
   lineIndex: number,
@@ -322,42 +337,6 @@ export async function saveBom(
   const body: unknown = await readJsonBody(res)
   if (!res.ok) throw new Error(await readErrorMessage(res, body))
   return body as BomSummary
-}
-
-export type CatalogSubstitute = {
-  mpn: string
-  description?: string
-  extendedPrice?: number
-}
-
-/** In-stock manufacturer part numbers for this part, priced at the line quantity. */
-export async function fetchSubstitutes(mpn: string, quantity: number): Promise<CatalogSubstitute[]> {
-  const res = await fetch('/api/purchase/substitutions', {
-    method: 'POST',
-    headers: {
-      ...(await authHeaders()),
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ product_number: mpn, limit: 3, quantity: Math.max(1, Math.round(quantity)) }),
-  })
-  const body: unknown = await readJsonBody(res)
-  if (!res.ok) throw new Error(await readErrorMessage(res, body))
-  const parts =
-    typeof body === 'object' && body && 'parts' in body && Array.isArray(body.parts) ? body.parts : []
-  const out: CatalogSubstitute[] = []
-  for (const part of parts) {
-    if (!part || typeof part !== 'object' || !('mpn' in part) || typeof part.mpn !== 'string') continue
-    const description =
-      'description' in part && typeof part.description === 'string' ? part.description.trim() : ''
-    const extended =
-      'extended_price' in part && typeof part.extended_price === 'number' ? part.extended_price : undefined
-    out.push({
-      mpn: part.mpn,
-      ...(description ? { description } : {}),
-      ...(extended != null ? { extendedPrice: extended } : {}),
-    })
-  }
-  return out.slice(0, 3)
 }
 
 export async function quotePurchase(request: QuoteRequest): Promise<QuoteResponse> {

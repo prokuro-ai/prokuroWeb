@@ -198,31 +198,56 @@ describe('LineDetail', () => {
     expect(screen.getByText('Out of stock at tracked distributors')).toBeTruthy()
     expect(screen.getByText('Place a bridge buy this week.')).toBeTruthy()
     expect(screen.getByText('No duty on this line.')).toBeTruthy()
-    expect(screen.getByText('TPS62840DLCT')).toBeTruthy()
+    expect(screen.getByText(/TPS62840DLCT/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Use TPS62840DLCT' })).toBeNull()
+    expect(screen.queryByText('Same published specs')).toBeNull()
+    expect(screen.queryByText(/Looking up a replacement/)).toBeNull()
     expect(screen.queryByText('Qualify the alternate. Stock will not cover the run.')).toBeNull()
   })
 
-  it('puts the suggested part on the line when asked', async () => {
+  it('shows a same-spec card and omits the cost sentence when prices are not comparable', async () => {
+    const onUse = vi.fn()
     const user = userEvent.setup()
-    const onUseSubstitute = vi.fn()
     render(
       <LineDetail
-        line={{
-          ...base,
-          availability_status: 'outofstock',
-          total_avail: 0,
-          risk_level: 'yellow',
-          brief: { headline: 'Stock is out.', alternate: '0603YC105JAT2A' },
-        }}
-        substitutes={[{ mpn: '06035C105KAT2A', approved: false, detail: 'CAP CER 1UF 50V X7R 0603' }]}
-        onUseSubstitute={onUseSubstitute}
+        line={base}
+        matches={[
+          {
+            mpn: 'GRM188R61A106KE69',
+            specs: [
+              { name: 'Capacitance', value: '10 µF' },
+              { name: 'Voltage', value: '10 V' },
+              { name: 'Package', value: '0603 (1608 Metric)' },
+            ],
+            cost: null,
+          },
+        ]}
+        onUse={onUse}
       />,
     )
-    expect(screen.getByText(/CAP CER 1UF 50V X7R 0603/)).toBeTruthy()
-    expect(screen.getAllByText(/Not on your AML yet/).length).toBe(2)
-    await user.click(screen.getByRole('button', { name: 'Use 06035C105KAT2A' }))
-    expect(onUseSubstitute).toHaveBeenCalledWith('06035C105KAT2A')
+    expect(screen.getByText(/No approved alternate on this line/)).toBeTruthy()
+    expect(screen.getByText('GRM188R61A106KE69')).toBeTruthy()
+    expect(screen.getByText('10 µF · 10 V · 0603 (1608 Metric)')).toBeTruthy()
+    expect(screen.queryByText(/Saves/)).toBeNull()
+    expect(screen.queryByText(/Costs/)).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Use GRM188R61A106KE69' }))
+    expect(onUse).toHaveBeenCalledWith('GRM188R61A106KE69')
+  })
+
+  it('shows a savings clause when the prices are comparable', () => {
+    render(
+      <LineDetail
+        line={base}
+        matches={[
+          {
+            mpn: 'GRM188R61A106KE69',
+            specs: [{ name: 'Capacitance', value: '10 µF' }],
+            cost: { kind: 'saves', amount: 1.25 },
+          },
+        ]}
+      />,
+    )
+    expect(screen.getByText('Saves $1.25')).toBeTruthy()
   })
 
   it('shows pending copy when a flagged line has no brief', () => {

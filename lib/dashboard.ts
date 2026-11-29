@@ -55,6 +55,7 @@ export function atRiskShare(mix: RiskMix): number {
 export function rankBoards(boards: BoardTally[]): BoardTally[] {
   return [...boards].sort(
     (a, b) =>
+      (b.missesNeedBy ?? 0) - (a.missesNeedBy ?? 0) ||
       atRiskShare(b.mix) - atRiskShare(a.mix) ||
       b.mix.red - a.mix.red ||
       a.bomName.localeCompare(b.bomName),

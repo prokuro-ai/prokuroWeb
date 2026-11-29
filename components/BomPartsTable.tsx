@@ -4,11 +4,11 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import { ChevronDown, Search } from 'lucide-react'
 import { appColHead, appField, appSheet } from '@/components/app/chrome'
 import LineDetail from '@/components/app/LineDetail'
+import { BomConflictError } from '@/lib/api'
 import { leadLabel, lineStatusLabel, riskTone, stockHot, stockLabel } from '@/lib/bomLineDisplay'
-import { partKey } from '@/lib/cart'
 import { extendedPrice } from '@/lib/linePrice'
-import { lineNeedsSubstituteLookup, type LineSubstitute } from '@/lib/lineSubstitute'
 import { money } from '@/lib/purchaseDisplay'
+import { commitMatchedMpn, useSpecMatches } from '@/lib/specMatchClient'
 import {
   isAtRisk,
   isPendingLine,
@@ -42,24 +42,70 @@ function matchesFilter(line: AnalyzedLine, filter: FilterId): boolean {
 const COLS = ['Part', 'Manufacturer', 'Qty', 'Ref', 'Lifecycle', 'Stock', 'Lead', 'Duty', 'Cost', 'Risk'] as const
 const COLUMN_COUNT = COLS.length
 
+function OpenLineDetail({
+  line,
+  lineIndex,
+  lines,
+  bomId,
+  version,
+  onCommitted,
+  onConflict,
+}: {
+  line: AnalyzedLine
+  lineIndex: number
+  lines: AnalyzedLine[]
+  bomId?: string
+  version?: number
+  onCommitted?: (lines: AnalyzedLine[], version: number) => void
+  onConflict?: () => void
+}) {
+  const matches = useSpecMatches(line.mpn, line.quantity ?? 0)
+  return (
+    <LineDetail
+      line={line}
+      matches={matches}
+      onUse={
+        bomId != null && version != null && onCommitted
+          ? (mpn) => {
+              void applyMatchedMpn(bomId, lineIndex, version, mpn, lines, onCommitted, onConflict)
+            }
+          : undefined
+      }
+    />
+  )
+}
+
+async function applyMatchedMpn(
+  bomId: string,
+  lineIndex: number,
+  version: number,
+  mpn: string,
+  lines: AnalyzedLine[],
+  onCommitted: (lines: AnalyzedLine[], version: number) => void,
+  onConflict?: () => void,
+) {
+  try {
+    const next = await commitMatchedMpn(bomId, lineIndex, version, mpn, lines)
+    onCommitted(next.lines, next.version)
+  } catch (error) {
+    if (error instanceof BomConflictError) onConflict?.()
+  }
+}
+
 export default function BomPartsTable({
   lines,
   initialExpanded = null,
-  substitutesByPart,
-  lookingUpKey = null,
-  onRequestSubstitutes,
-  onUseSubstitute,
-  using = null,
-  substituteError = null,
+  bomId,
+  version,
+  onCommitted,
+  onConflict,
 }: {
   lines: AnalyzedLine[]
   initialExpanded?: number | null
-  substitutesByPart?: ReadonlyMap<string, LineSubstitute[]>
-  lookingUpKey?: string | null
-  onRequestSubstitutes?: (line: AnalyzedLine) => void
-  onUseSubstitute?: (line: AnalyzedLine, mpn: string) => void
-  using?: { row: number; mpn: string } | null
-  substituteError?: { row: number; message: string } | null
+  bomId?: string
+  version?: number
+  onCommitted?: (lines: AnalyzedLine[], version: number) => void
+  onConflict?: () => void
 }) {
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<FilterId>('all')
@@ -72,13 +118,6 @@ export default function BomPartsTable({
       document.getElementById(`bom-line-${initialExpanded}`)?.scrollIntoView({ block: 'center' })
     })
   }, [initialExpanded])
-
-  useEffect(() => {
-    if (expanded == null || !onRequestSubstitutes) return
-    const line = lines.find((item) => item.row_index === expanded)
-    if (!line || !lineNeedsSubstituteLookup(line)) return
-    onRequestSubstitutes(line)
-  }, [expanded, lines, onRequestSubstitutes])
 
   const counts = useMemo(() => {
     const tally: Record<Exclude<FilterId, 'all'>, number> = {
@@ -167,6 +206,7 @@ export default function BomPartsTable({
           </thead>
           <tbody>
             {filtered.map((line) => {
+              const lineIndex = lines.findIndex((item) => item === line)
               const risk = lineRiskLevel(line)
               const life = isPendingLine(line) ? '—' : lifecycleLabel(line.lifecycle_status)
               const duty = isPendingLine(line) ? '—' : tariffLabel(line)
@@ -272,15 +312,14 @@ export default function BomPartsTable({
                     <tr id={detailId}>
                       <td colSpan={COLUMN_COUNT} className="border-b border-mk-line p-0">
                         <div className="bg-mk-raised px-4 py-4 mk:px-5 mk:py-5">
-                          <LineDetail
+                          <OpenLineDetail
                             line={line}
-                            substitutes={substitutesByPart?.get(partKey(line.mpn ?? '')) ?? []}
-                            lookingUp={lookingUpKey === partKey(line.mpn ?? '')}
-                            onUseSubstitute={
-                              onUseSubstitute ? (mpn) => onUseSubstitute(line, mpn) : undefined
-                            }
-                            usingMpn={using?.row === line.row_index ? using.mpn : null}
-                            error={substituteError?.row === line.row_index ? substituteError.message : null}
+                            lineIndex={lineIndex}
+                            lines={lines}
+                            bomId={bomId}
+                            version={version}
+                            onCommitted={onCommitted}
+                            onConflict={onConflict}
                           />
                         </div>
                       </td>

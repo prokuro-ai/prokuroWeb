@@ -7,8 +7,10 @@ import { leadLabel, lineStatusLabel, riskTone, stockHot, stockLabel } from '@/li
 import { BUYER_JOB_LABEL, BUYER_JOB_ORDER, buyerJob } from '@/lib/buyerJob'
 import { decisionHeadline } from '@/lib/decision'
 import { plural } from '@/lib/format'
+import { extendedPrice } from '@/lib/linePrice'
 import { Link } from '@/lib/navigation'
-import { isLongLead, lifecycleLabel, lineRiskLevel, stillLookingUpLabel } from '@/lib/risk'
+import { money } from '@/lib/purchaseDisplay'
+import { isLongLead, leadMissesNeedBy, lifecycleLabel, lineRiskLevel, stillLookingUpLabel } from '@/lib/risk'
 import type { FlaggedLineItem } from '@/lib/types'
 
 type GroupBy = 'severity' | 'job' | 'bom'
@@ -19,7 +21,7 @@ const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
   { id: 'bom', label: 'By BOM' },
 ]
 
-const cols = 'mk:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_4.5rem_6.5rem_4rem_5.5rem]'
+const cols = 'mk:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_5.5rem_8rem_4.5rem_6.5rem_4rem_5.5rem]'
 
 type Group = { key: string; label: string | null; rows: FlaggedLineItem[] }
 
@@ -41,6 +43,9 @@ function CallRow({ item, showBom }: { item: FlaggedLineItem; showBom: boolean })
   const { line } = item
   const risk = lineRiskLevel(line)
   const life = lifecycleLabel(line.lifecycle_status)
+  const extended = extendedPrice(line)
+  const needBy = line.need_by?.trim()
+  const missesDate = Boolean(needBy) && leadMissesNeedBy(line)
 
   return (
     <Link
@@ -57,6 +62,14 @@ function CallRow({ item, showBom }: { item: FlaggedLineItem; showBom: boolean })
         </span>
       </span>
       <span className="min-w-0 truncate text-mk-ink-muted">{showBom ? item.bomName : line.refdes || '—'}</span>
+      <span className="tabular-nums text-mk-ink mk:text-right">
+        <span className="text-mk-ink-subtle mk:hidden">List price </span>
+        <span>{extended == null ? '—' : money(extended)}</span>
+      </span>
+      <span className={missesDate ? 'text-mk-red' : 'text-mk-ink-muted'}>
+        <span className="text-mk-ink-subtle mk:hidden">Need-by </span>
+        <span>{missesDate ? `Misses ${needBy}` : needBy || '—'}</span>
+      </span>
       <span className={life === 'EOL' || life === 'NRND' ? 'text-mk-red' : 'text-mk-ink-muted'}>
         <span className="text-mk-ink-subtle mk:hidden">Lifecycle </span>
         {life}
@@ -140,6 +153,10 @@ export default function CallsTable({
           <div className={`hidden gap-4 border-b border-mk-line px-5 py-2.5 mk:grid ${cols}`}>
             <span className={appColHead}>Call</span>
             <span className={appColHead}>{groupBy === 'bom' ? 'Ref' : 'BOM'}</span>
+            <span className={`${appColHead} text-right`} title="At current breaks, for the quantity on the line.">
+              List price
+            </span>
+            <span className={appColHead}>Need-by</span>
             <span className={appColHead}>Lifecycle</span>
             <span className={`${appColHead} text-right`}>Stock</span>
             <span className={`${appColHead} text-right`}>Lead</span>

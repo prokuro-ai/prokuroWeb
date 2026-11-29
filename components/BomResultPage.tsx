@@ -8,11 +8,9 @@ import BomPartsTable from '@/components/BomPartsTable'
 import EditableBomTable from '@/components/EditableBomTable'
 import { useAuth } from '@/components/AuthProvider'
 import { appContainer, appPrimaryBtn, appToolbarBtn, appToolbarBtnOn } from '@/components/app/chrome'
-import { partKey } from '@/lib/cart'
 import { Link } from '@/lib/navigation'
-import { BomConflictError, fetchSubstitutes, getBom, patchBomLine } from '@/lib/api'
+import { getBom } from '@/lib/api'
 import { bomPrice, lineAwaitingPrice } from '@/lib/linePrice'
-import { lineNeedsSubstituteLookup, readStoredSubstitutes, type LineSubstitute } from '@/lib/lineSubstitute'
 import { money } from '@/lib/purchaseDisplay'
 import { useTeam } from '@/hooks/use-team'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -51,10 +49,6 @@ export default function BomResultPage({ id }: BomResultPageProps) {
   const [error, setError] = useState<string | null>(null)
   const [conflict, setConflict] = useState(false)
   const [editing, setEditing] = useState(false)
-  const [discovered, setDiscovered] = useState<Map<string, LineSubstitute[]>>(() => new Map())
-  const [lookingUpKey, setLookingUpKey] = useState<string | null>(null)
-  const [using, setUsing] = useState<{ row: number; mpn: string } | null>(null)
-  const [substituteError, setSubstituteError] = useState<{ row: number; message: string } | null>(null)
   const [pollStalled, setPollStalled] = useState(false)
   const [pollEpoch, setPollEpoch] = useState(0)
 
@@ -70,13 +64,6 @@ export default function BomResultPage({ id }: BomResultPageProps) {
   const pollFailures = useRef(0)
   /** Ignore GET/poll responses older than local edits (avoids version clobber → 409). */
   const knownVersionRef = useRef(1)
-  const linesRef = useRef<AnalyzedLine[]>([])
-  const substituteChecked = useRef(new Set<string>())
-  linesRef.current = result?.lines ?? []
-
-  useEffect(() => {
-    setDiscovered(readStoredSubstitutes())
-  }, [])
 
   // Restart whenever enrichment becomes pending again (e.g. after MPN edits).
   const needsPoll = Boolean(
@@ -235,67 +222,6 @@ export default function BomResultPage({ id }: BomResultPageProps) {
       if (timer) clearTimeout(timer)
     }
   }, [user, id, needsPoll, pollEpoch, applyRecord])
-
-  const requestSubstitutes = useCallback((line: AnalyzedLine) => {
-    if (!lineNeedsSubstituteLookup(line)) return
-    const key = partKey(line.mpn ?? '')
-    const mpn = line.mpn?.trim() ?? ''
-    if (!key || !mpn || substituteChecked.current.has(key)) return
-    substituteChecked.current.add(key)
-    setLookingUpKey(key)
-    void fetchSubstitutes(mpn, line.quantity ?? 1)
-      .then((found) => {
-        if (found.length === 0) return
-        setDiscovered((prev) => {
-          const next = new Map(prev)
-          const merged = [...(next.get(key) ?? [])]
-          for (const item of found) {
-            const itemKey = partKey(item.mpn)
-            if (!itemKey || merged.some((existing) => partKey(existing.mpn) === itemKey)) continue
-            merged.push({
-              mpn: item.mpn.trim(),
-              approved: false,
-              ...(item.description ? { detail: item.description } : {}),
-              ...(item.extendedPrice != null ? { extendedPrice: item.extendedPrice } : {}),
-            })
-          }
-          if (merged.length > 0) next.set(key, merged.slice(0, 3))
-          return next
-        })
-      })
-      .catch(() => {
-        substituteChecked.current.delete(key)
-      })
-      .finally(() => {
-        setLookingUpKey((current) => (current === key ? null : current))
-      })
-  }, [])
-
-  async function useSubstitute(line: AnalyzedLine, mpn: string) {
-    setUsing({ row: line.row_index, mpn })
-    setSubstituteError(null)
-    try {
-      const lineIndex = linesRef.current.findIndex((item) => item.row_index === line.row_index)
-      if (lineIndex < 0) throw new Error('Could not find this line on the BOM.')
-      const patched = await patchBomLine(id, lineIndex, {
-        version: knownVersionRef.current,
-        mpn,
-      })
-      knownVersionRef.current = patched.version
-      setVersion(patched.version)
-      handleLinesChange(
-        linesRef.current.map((item, i) => (i === lineIndex ? patched.line : item)),
-      )
-    } catch (err) {
-      if (err instanceof BomConflictError) setConflict(true)
-      setSubstituteError({
-        row: line.row_index,
-        message: err instanceof Error ? err.message : 'Could not update this part.',
-      })
-    } finally {
-      setUsing(null)
-    }
-  }
 
   function handleLinesChange(lines: AnalyzedLine[]) {
     setResult((prev) => {
@@ -497,12 +423,18 @@ export default function BomResultPage({ id }: BomResultPageProps) {
             <BomPartsTable
               lines={result.lines}
               initialExpanded={initialLine}
-              substitutesByPart={discovered}
-              lookingUpKey={lookingUpKey}
-              onRequestSubstitutes={requestSubstitutes}
-              onUseSubstitute={canWrite ? useSubstitute : undefined}
-              using={using}
-              substituteError={substituteError}
+              bomId={canWrite ? id : undefined}
+              version={version}
+              onCommitted={
+                canWrite
+                  ? (lines, nextVersion) => {
+                      knownVersionRef.current = Math.max(knownVersionRef.current, nextVersion)
+                      setVersion(knownVersionRef.current)
+                      handleLinesChange(lines)
+                    }
+                  : undefined
+              }
+              onConflict={() => setConflict(true)}
             />
           )}
         </div>

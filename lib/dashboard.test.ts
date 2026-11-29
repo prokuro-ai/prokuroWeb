@@ -24,6 +24,14 @@ describe('rankBoards', () => {
     // Small and Tie-A are both 20% at risk; Tie-A has more reds.
     expect(ranked.map((b) => b.bomName)).toEqual(['Tie-A', 'Small', 'Tie-B', 'Wide', 'Empty'])
   })
+
+  it('puts a board that misses its date above a riskier board that does not', () => {
+    const ranked = rankBoards([
+      board('Hot', { red: 9, green: 1 }),
+      { ...board('Late', { green: 10 }), missesNeedBy: 1 },
+    ])
+    expect(ranked.map((b) => b.bomName)).toEqual(['Late', 'Hot'])
+  })
 })
 
 describe('percent', () => {

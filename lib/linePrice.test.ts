@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bomPrice, extendedPrice, substituteCostNote, unitPriceAt } from '@/lib/linePrice'
+import { bomPrice, extendedPrice, unitPriceAt } from '@/lib/linePrice'
 import type { AnalyzedLine } from '@/lib/types'
 
 const line = (overrides: Partial<AnalyzedLine> = {}): AnalyzedLine => ({
@@ -52,15 +52,5 @@ describe('bomPrice', () => {
     expect(priced.total).toBe(8)
     expect(priced.priced).toBe(1)
     expect(priced.unpriced).toBe(0)
-  })
-})
-
-describe('substituteCostNote', () => {
-  it('formats a cheaper alternate as a savings', () => {
-    expect(substituteCostNote(8, 6.4)).toBe('Saves $1.60')
-  })
-
-  it('states the alternate price when the line has none', () => {
-    expect(substituteCostNote(null, 18.2)).toBe('$18.20 at your qty')
   })
 })

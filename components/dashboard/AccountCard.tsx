@@ -16,7 +16,13 @@ function callTone(mix: RiskMix, flagged: number): string {
 }
 
 /** Account readout, on the same sheet as the boards and calls below it. */
-export default function AccountCard({ account }: { account: LineTally }) {
+export default function AccountCard({
+  account,
+  boardsMissingDate = 0,
+}: {
+  account: LineTally
+  boardsMissingDate?: number
+}) {
   const { mix, situation } = account
   const total = mixTotal(mix)
   const flagged = atRisk(mix)
@@ -35,6 +41,13 @@ export default function AccountCard({ account }: { account: LineTally }) {
           <span className="mt-1.5 block text-[13px] tabular-nums text-mk-ink-subtle">
             {percent(flagged, total)} of {total.toLocaleString()}
           </span>
+          {boardsMissingDate > 0 ? (
+            <span className="mt-1 block text-[13px] text-mk-red">
+              {boardsMissingDate === 1
+                ? '1 board misses its date'
+                : `${boardsMissingDate.toLocaleString()} boards miss a date`}
+            </span>
+          ) : null}
         </p>
         <ul className="grid grid-cols-3 gap-x-4 gap-y-3 sm:grid-cols-5 mk:w-[24rem] mk:shrink-0">
           {MIX_SEGMENTS.map((segment) => (

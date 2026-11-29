@@ -1,8 +1,18 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import BomPartsTable from '@/components/BomPartsTable'
+import { fetchSpecMatches, patchBomLine } from '@/lib/api'
 import type { AnalyzedLine } from '@/lib/types'
+
+vi.mock('@/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api')>()
+  return {
+    ...actual,
+    fetchSpecMatches: vi.fn().mockResolvedValue([]),
+    patchBomLine: vi.fn(),
+  }
+})
 
 const base: AnalyzedLine = {
   row_index: 0,
@@ -84,5 +94,52 @@ describe('BomPartsTable unresolved lines', () => {
   it('hides the Checking filter when nothing is pending', () => {
     render(<BomPartsTable lines={[base, noMatch]} />)
     expect(within(filterNav()).queryByRole('button', { name: /^Checking/ })).toBeNull()
+  })
+
+  it('Use writes only that line’s MPN and does not open Edit', async () => {
+    const user = userEvent.setup()
+    const keep = { ...base, row_index: 0, mpn: 'KEEP-ME', risk_level: 'green' as const }
+    const line = {
+      ...base,
+      row_index: 1,
+      mpn: 'LINE-MPN',
+      quantity: 12,
+      risk_level: 'yellow' as const,
+    }
+    vi.mocked(fetchSpecMatches).mockResolvedValue([
+      {
+        mpn: 'NEW-MPN',
+        specs: [{ name: 'Capacitance', value: '10 µF' }],
+        cost: null,
+      },
+    ])
+    vi.mocked(patchBomLine).mockResolvedValue({
+      version: 5,
+      lineIndex: 1,
+      line: { ...line, mpn: 'NEW-MPN' },
+    })
+    const onCommitted = vi.fn()
+    render(
+      <BomPartsTable bomId="bom-1" version={4} lines={[keep, line]} onCommitted={onCommitted} />,
+    )
+
+    expect(fetchSpecMatches).not.toHaveBeenCalled()
+    await user.click(screen.getByText('LINE-MPN'))
+    expect(await screen.findByRole('button', { name: 'Use NEW-MPN' })).toBeTruthy()
+    expect(screen.getByText('10 µF')).toBeTruthy()
+    expect(screen.queryByText(/Saves/)).toBeNull()
+    expect(screen.queryByText(/Costs/)).toBeNull()
+    expect(screen.queryByText(/Looking up a replacement/)).toBeNull()
+    expect(fetchSpecMatches).toHaveBeenCalledWith('LINE-MPN', 12)
+
+    await user.click(screen.getByRole('button', { name: 'Use NEW-MPN' }))
+
+    expect(patchBomLine).toHaveBeenCalledTimes(1)
+    expect(patchBomLine).toHaveBeenCalledWith('bom-1', 1, { version: 4, mpn: 'NEW-MPN' })
+    expect(onCommitted).toHaveBeenCalledTimes(1)
+    const [nextLines] = onCommitted.mock.calls[0] as [AnalyzedLine[]]
+    expect(nextLines[0]?.mpn).toBe('KEEP-ME')
+    expect(nextLines[1]?.mpn).toBe('NEW-MPN')
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
   })
 })
