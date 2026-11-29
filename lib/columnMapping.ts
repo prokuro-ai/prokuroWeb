@@ -13,8 +13,17 @@ function detectedHeaderForCanonical(
   mapping: ParseResult['column_mapping'],
   canonical: string,
 ): string | null {
-  const match = Object.entries(mapping).find(([, field]) => field === canonical)
-  return match?.[0] ?? null
+  const matches = Object.entries(mapping)
+    .filter(([, field]) => field === canonical)
+    .map(([header]) => header)
+  if (matches.length === 0) return null
+  if (canonical !== 'qty' || matches.length === 1) return matches[0]
+  // Prefer explicit quantity headers if a collision slipped through (e.g. COO → count).
+  const strong = matches.find((header) => {
+    const n = header.trim().toLowerCase().replace(/[_-]+/g, ' ')
+    return n === 'qty' || n === 'quantity' || n.startsWith('qty ') || n.startsWith('quantity ')
+  })
+  return strong ?? matches[0]
 }
 
 /** User overrides on top of auto-detect; preserves unedited mappings (e.g. distributor columns). */
