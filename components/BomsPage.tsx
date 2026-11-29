@@ -192,7 +192,7 @@ export default function BomsPage() {
             <EmptyState title="Nothing matches this filter." />
           ) : (
             <div className={appSheet}>
-              <div className={`hidden grid-cols-1 gap-3 border-b border-mk-line px-5 py-2.5 mk:grid ${bomTableCols}`}>
+              <div className={`hidden grid-cols-1 gap-3 border-b border-mk-line bg-mk-raised/60 px-5 py-3 mk:grid ${bomTableCols}`}>
                 <span className={appColHead}>BOM</span>
                 <span className={`${appColHead} text-right`}>Parts</span>
                 <span className={`${appColHead} text-right`}>Need a call</span>

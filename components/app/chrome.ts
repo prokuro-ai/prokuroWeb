@@ -46,16 +46,17 @@ export const appSelect =
   `w-full appearance-none rounded-[8px] border border-mk-line bg-mk-canvas py-2 pl-3 pr-10 text-[13px] text-mk-ink ${appMotion} focus:border-mk-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-mk-accent/35`
 
 export const appPage =
-  'flex-1 overflow-y-auto bg-mk-canvas font-mk-sans text-mk-ink'
+  'flex-1 overflow-y-auto bg-mk-raised font-mk-sans text-mk-ink'
 
 export const appContainer = 'mk-container max-w-[1180px]'
 
-export const appSection = 'mk-container max-w-[1180px] py-5 mk:py-8'
+export const appSection = 'mk-container max-w-[1180px] py-6 mk:py-10'
 
 export const appSheet =
   'overflow-hidden rounded-[8px] border border-mk-line bg-mk-canvas shadow-[var(--mk-shadow)]'
 
-export const appColHead = 'text-[12px] font-medium text-mk-ink-subtle'
+export const appColHead =
+  'text-[11px] font-semibold uppercase tracking-[0.06em] text-mk-ink-subtle'
 
 export const bomTableCols =
   'mk:grid-cols-[minmax(0,1.8fr)_4.75rem_7rem_5.75rem_7.25rem_3.75rem]'

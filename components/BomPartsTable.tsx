@@ -188,12 +188,12 @@ export default function BomPartsTable({
       <div className="overflow-x-auto">
         <table className="w-full min-w-[860px] border-collapse text-left text-[13px]">
           <thead>
-            <tr className="border-y border-mk-line">
+            <tr className="border-b border-mk-line bg-mk-raised/80">
               {COLS.map((header) => (
                 <th
                   key={header}
                   scope="col"
-                  className={`${appColHead} whitespace-nowrap px-4 py-2.5 ${
+                  className={`${appColHead} whitespace-nowrap px-4 py-3 ${
                     header === 'Qty' || header === 'Stock' || header === 'Lead' || header === 'Duty' || header === 'Cost'
                       ? 'text-right'
                       : ''

@@ -336,9 +336,9 @@ export default function BomResultPage({ id }: BomResultPageProps) {
           </button>
         </div>
       ) : null}
-      <div className="flex-1 overflow-y-auto bg-mk-canvas">
+      <div className="flex-1 overflow-y-auto bg-mk-raised">
         <div className="sticky top-0 z-10 border-b border-mk-line bg-mk-canvas">
-          <div className={`${appContainer} py-4`}>
+          <div className={`${appContainer} py-5`}>
             <div className="flex flex-wrap items-start gap-x-3 gap-y-3">
               <Link
                 href="/boms"
@@ -394,7 +394,7 @@ export default function BomResultPage({ id }: BomResultPageProps) {
           </div>
         </div>
 
-        <div className={`${appContainer} py-5 mk:py-8`}>
+        <div className={`${appContainer} py-6 mk:py-10`}>
           {pendingCount > 0 ? (
             <div className="mb-6 flex items-center gap-3 border border-mk-accent/25 bg-mk-canvas px-4 py-3">
               <Loader2 className="h-4 w-4 shrink-0 animate-spin text-mk-accent" aria-hidden />
