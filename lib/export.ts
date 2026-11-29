@@ -137,6 +137,10 @@ export async function exportAnalyzeResultExcel(result: AnalyzeResult) {
   return exportAnalyzeResultXlsx(result)
 }
 
+/** PDF header — duty is planning only, not a customs filing (SCRUM-27). */
+export const PDF_DUTY_CAVEAT =
+  'Duty figures are planning estimates from HTS and Section 301, not a customs filing.'
+
 export async function exportAnalyzeResultPdf(result: AnalyzeResult) {
   const [{ jsPDF }, autoTableMod] = await Promise.all([
     import('jspdf'),
@@ -159,10 +163,12 @@ export async function exportAnalyzeResultPdf(result: AnalyzeResult) {
   doc.setFontSize(10)
   doc.setTextColor(80)
   doc.text(`${title} · ${result.lines.length} lines · ${flagged} flagged · ${result.analyzed_at}`, 40, 58)
+  doc.setFontSize(9)
+  doc.text(PDF_DUTY_CAVEAT, 40, 72)
   doc.setTextColor(0)
 
   autoTable(doc, {
-    startY: 72,
+    startY: 86,
     head: [['MPN', 'Mfr', 'Qty', 'Risk', 'Lifecycle', 'Stock', 'Lead (w)', 'Duty', 'Alternate', 'Next action']],
     body: result.lines.map((line) => {
       const decision = buildLineDecision(line)
