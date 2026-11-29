@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/components/AuthProvider'
-import { appField } from '@/components/app/chrome'
+import { appField, appPrimaryBtn } from '@/components/app/chrome'
 import { useTeam } from '@/hooks/use-team'
 
 function Field({
@@ -130,10 +130,7 @@ export default function BillingPane() {
             autoComplete="postal-code"
           />
           <div className="flex justify-end pt-1">
-            <button
-              type="submit"
-              className="inline-flex h-10 items-center justify-center rounded-[8px] bg-mk-accent px-4 text-[13px] font-medium text-mk-canvas transition-colors hover:bg-mk-accent-hover"
-            >
+            <button type="submit" className={appPrimaryBtn}>
               Pay
             </button>
           </div>
