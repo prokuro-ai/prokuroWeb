@@ -19,12 +19,46 @@ function detectedHeaderForCanonical(
     .map(([header]) => header)
   if (matches.length === 0) return null
   if (canonical !== 'qty' || matches.length === 1) return matches[0]
-  // Prefer explicit quantity headers if a collision slipped through (e.g. COO → count).
-  const strong = matches.find((header) => {
-    const n = header.trim().toLowerCase().replace(/[_-]+/g, ' ')
-    return n === 'qty' || n === 'quantity' || n.startsWith('qty ') || n.startsWith('quantity ')
-  })
+  // Prefer explicit BOM quantity headers if a collision slipped through (e.g. COO → count).
+  // Never treat Digi-Key stock / MOQ / "@ qty" as the strong qty pick (live QA A13/A14).
+  const strong = matches.find((header) => isStrongBomQtyHeader(header))
   return strong ?? matches[0]
+}
+
+function normalizeHeaderLabel(header: string): string {
+  return header.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ')
+}
+
+/** BOM line qty — not distributor stock or price-break columns. */
+function isStrongBomQtyHeader(header: string): boolean {
+  const n = normalizeHeaderLabel(header)
+  if (
+    n === 'quantity available' ||
+    n === 'qty available' ||
+    n === 'available quantity' ||
+    n === 'available qty' ||
+    n === 'factory stock' ||
+    n === 'minimum quantity' ||
+    n === 'min quantity' ||
+    n === 'min qty' ||
+    n === 'moq' ||
+    n === '@ qty' ||
+    n === 'at qty' ||
+    ((n.startsWith('quantity') || n.startsWith('qty')) && n.endsWith(' available')) ||
+    (n.includes('factory') && n.includes('stock')) ||
+    (n.includes('minimum') && (n.includes('quantity') || n.includes('qty')))
+  ) {
+    return false
+  }
+  if (n === 'qty' || n === 'quantity') return true
+  if (n === 'quantity 1' || n === 'qty 1') return true
+  if (n.startsWith('qty ') || n.startsWith('quantity ')) {
+    const rest = n.replace(/^(qty|quantity)\s+/, '')
+    // Digi-Key Quantity 2/3 are order breaks, not BOM qty.
+    if (/^\d+$/.test(rest) && Number(rest) > 1) return false
+    return true
+  }
+  return false
 }
 
 /** User overrides on top of auto-detect; preserves unedited mappings (e.g. distributor columns). */
