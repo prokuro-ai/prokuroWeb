@@ -97,6 +97,12 @@ export default function BomColumnMappingStep({
         </ModalNotice>
       ) : null}
 
+      {hasMpn && parsed === 0 ? (
+        <ModalNotice tone="warn">
+          No usable part rows in this file. Fix the file or mapping before analyzing.
+        </ModalNotice>
+      ) : null}
+
       {headers.length > 0 ? (
         <div>
           <p className="mb-2 text-[13px] font-medium text-mk-ink">Preview</p>
