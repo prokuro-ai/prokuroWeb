@@ -214,6 +214,10 @@ export default function BomBulkUploadModal({
       )
       return
     }
+    if ((parseResult.stats.parsed_rows ?? 0) === 0) {
+      setPickError('No usable part rows in this file. Nothing to analyze.')
+      return
+    }
 
     const columnMapping = mergeColumnMappingRecord(autoParse.column_mapping, mapping)
     setConfirming(true)
@@ -299,11 +303,12 @@ export default function BomBulkUploadModal({
               failedCount > 0
                 ? 'Failed files were skipped. You can retry them from the BOMs list.'
                 : pendingTotal > 0
-                  ? `${stillLookingUpLabel(pendingTotal)} against distributor data. Open a BOM — it fills in as results arrive.`
+                  ? `${stillLookingUpLabel(pendingTotal)} against distributor data. The BOMs list updates as results arrive.`
                   : 'Open a BOM from the list to see what to buy, drop, or watch.',
           }
 
-  const canAnalyze = !mappingValidationError(mapping)
+  const usableRows = parseResult?.stats.parsed_rows ?? 0
+  const canAnalyze = !mappingValidationError(mapping) && usableRows > 0
 
   const footer =
     step === 'select' ? (

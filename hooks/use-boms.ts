@@ -4,6 +4,12 @@ import { useEffect, useState } from 'react'
 import { listBoms } from '@/lib/api'
 import type { BomSummary } from '@/lib/types'
 
+export const BOM_LIST_POLL_MS = 5000
+
+export function hasPendingLookups(boms: BomSummary[]): boolean {
+  return boms.some((bom) => (bom.pendingCount ?? 0) > 0)
+}
+
 export function useBoms() {
   const [boms, setBoms] = useState<BomSummary[]>([])
   const [loading, setLoading] = useState(true)
@@ -40,6 +46,18 @@ export function useBoms() {
       window.removeEventListener('focus', onFocus)
     }
   }, [])
+
+  // While enrichment is draining, refresh the list so Unscored / still-looking-up
+  // counts move without opening each BOM (guided-call footgun).
+  useEffect(() => {
+    if (!hasPendingLookups(boms)) return
+    const id = window.setInterval(() => {
+      listBoms()
+        .then((result) => setBoms(result.items))
+        .catch(() => {})
+    }, BOM_LIST_POLL_MS)
+    return () => window.clearInterval(id)
+  }, [boms])
 
   return { boms, setBoms, loading, error }
 }

@@ -149,7 +149,10 @@ export default function PartsCatalog({
               <th scope="col" className={`${appColHead} w-[8.5rem] px-3 py-2.5`}>Used on</th>
               <th scope="col" className={`${appColHead} w-[6.5rem] px-3 py-2.5 text-right`}>Stock</th>
               <th scope="col" className={`${appColHead} w-[8.5rem] px-3 py-2.5`}>Risk</th>
-              <th scope="col" className={`${appColHead} w-[11.5rem] px-4 py-2.5 text-right`}>
+              <th
+                scope="col"
+                className={`${appColHead} sticky right-0 z-10 w-[11.5rem] bg-mk-canvas px-4 py-2.5 text-right shadow-[-8px_0_8px_-8px_rgba(15,27,45,0.12)]`}
+              >
                 <span className="sr-only">Add to cart</span>
               </th>
             </tr>
@@ -167,7 +170,10 @@ export default function PartsCatalog({
                   const life = isPendingLine(part.line) ? null : lifecycleLabel(part.line.lifecycle_status)
                   const carted = inCart.get(part.key)
                   return (
-                    <tr key={part.key} className="border-b border-mk-line last:border-b-0 hover:bg-mk-raised/70">
+                    <tr
+                      key={part.key}
+                      className="group border-b border-mk-line last:border-b-0 hover:bg-mk-raised/70"
+                    >
                       <td className="px-4 py-2.5">
                         <span className="mk-data block truncate text-mk-ink" title={part.mpn}>
                           {part.mpn}
@@ -197,7 +203,7 @@ export default function PartsCatalog({
                           <span className="text-mk-ink-subtle"> · {life}</span>
                         ) : null}
                       </td>
-                      <td className="px-4 py-2">
+                      <td className="sticky right-0 z-10 bg-mk-canvas px-4 py-2 shadow-[-8px_0_8px_-8px_rgba(15,27,45,0.12)] group-hover:bg-mk-raised/70">
                         <div className="flex items-center justify-end gap-3">
                           <QtyInput
                             label={`Quantity of ${part.mpn}`}

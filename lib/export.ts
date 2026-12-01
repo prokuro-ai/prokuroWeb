@@ -1,3 +1,4 @@
+import { lineStatusLabel } from '@/lib/bomLineDisplay'
 import { buildLineDecision } from '@/lib/decision'
 import { leadTimeWeeks, lineRiskLevel } from '@/lib/risk'
 import type { AnalyzeResult, AnalyzedLine, SellerOffer } from './types'
@@ -177,7 +178,7 @@ export async function exportAnalyzeResultPdf(result: AnalyzeResult) {
         line.mpn ?? '—',
         line.manufacturer ?? '—',
         line.quantity?.toString() ?? '—',
-        lineRiskLevel(line),
+        lineStatusLabel(line),
         line.lifecycle_status,
         line.total_avail.toLocaleString(),
         weeks?.toString() ?? '—',
@@ -212,7 +213,7 @@ export async function exportAnalyzeResultPdf(result: AnalyzeResult) {
       }
       doc.setFont('helvetica', 'bold')
       doc.setFontSize(10)
-      doc.text(`${line.mpn ?? 'Unknown MPN'} · ${lineRiskLevel(line).toUpperCase()}`, 40, y)
+      doc.text(`${line.mpn ?? 'Unknown MPN'} · ${lineStatusLabel(line)}`, 40, y)
       y += 14
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(8)

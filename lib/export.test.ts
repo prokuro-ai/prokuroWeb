@@ -68,6 +68,23 @@ describe('baseFilename', () => {
   })
 })
 
+describe('PDF risk wording', () => {
+  it('maps raw risk levels to buyer labels via lineStatusLabel', async () => {
+    const { lineStatusLabel } = await import('@/lib/bomLineDisplay')
+    expect(lineStatusLabel({ ...sampleLine, risk_level: 'red' })).toBe('Critical')
+    expect(lineStatusLabel({ ...sampleLine, risk_level: 'yellow' })).toBe('Watch')
+    expect(lineStatusLabel({ ...sampleLine, risk_level: 'green' })).toBe('Clear')
+    expect(
+      lineStatusLabel({
+        ...sampleLine,
+        risk_level: 'unknown',
+        availability_status: 'Pending',
+        match_status: 'Pending',
+      }),
+    ).toBe('Checking')
+  })
+})
+
 describe('analyzeLineToExportRow', () => {
   it('maps analysis fields into export columns', () => {
     expect(analyzeLineToExportRow(sampleLine)).toEqual([

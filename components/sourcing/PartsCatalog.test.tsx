@@ -90,4 +90,12 @@ describe('PartsCatalog', () => {
     expect(screen.getByRole('button', { name: /^Board: Controller/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add whole board' })).toBeInTheDocument()
   })
+
+  it('keeps the Add control in a sticky right column', () => {
+    setup()
+    const add = screen.getAllByRole('button', { name: 'Add' })[0]
+    const cell = add.closest('td')
+    expect(cell?.className).toMatch(/sticky/)
+    expect(cell?.className).toMatch(/right-0/)
+  })
 })
