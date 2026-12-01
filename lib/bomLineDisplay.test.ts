@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { lineStatusLabel } from '@/lib/bomLineDisplay'
 import { MIX_SEGMENTS } from '@/lib/dashboard'
-import { accountUnscored, BOM_BAND_LABEL, isPendingLine, pendingLineCount, stillLookingUpLabel } from '@/lib/risk'
+import {
+  accountUnscored,
+  bomCallHeadline,
+  BOM_BAND_LABEL,
+  isPendingLine,
+  pendingLineCount,
+  stillLookingUpLabel,
+} from '@/lib/risk'
 import type { AnalyzeResult, AnalyzedLine } from '@/lib/types'
 
 const base: AnalyzedLine = {
@@ -94,6 +101,36 @@ describe('stillLookingUpLabel', () => {
   it('reads as a count, not a risk verdict', () => {
     expect(stillLookingUpLabel(3)).toBe('3 still looking up')
     expect(stillLookingUpLabel(1200)).toBe('1,200 still looking up')
+  })
+})
+
+describe('bomCallHeadline', () => {
+  it('says No part numbers when every line lacks an MPN', () => {
+    expect(
+      bomCallHeadline(
+        resultWith([
+          { ...base, row_index: 1, mpn: null },
+          { ...base, row_index: 2, mpn: '  ' },
+        ]),
+      ),
+    ).toBe('No part numbers')
+  })
+
+  it('keeps the need-a-call wording when Critical/Watch lines exist', () => {
+    expect(
+      bomCallHeadline({
+        ...resultWith([{ ...base, mpn: 'AIUR-16-330K', risk_level: 'red' }]),
+        summary: {
+          total: 1,
+          in_stock: 0,
+          out_of_stock: 1,
+          eol_or_nrnd: 1,
+          no_match: 0,
+          long_lead: 0,
+          red_count: 1,
+        },
+      }),
+    ).toBe('1 part need a call')
   })
 })
 

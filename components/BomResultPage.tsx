@@ -17,12 +17,12 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { formatUploadedAt } from '@/lib/format'
 import { PAGE } from '@/lib/pageTitle'
 import {
+  bomCallHeadline,
   isPendingLine,
   PENDING_BADGE,
   pendingLineCount,
   portfolioBadgeFromSummary,
   shouldPollBom,
-  stillLookingUpLabel,
 } from '@/lib/risk'
 import type { AnalyzedLine, AnalyzeResult, BomSummary } from '@/lib/types'
 
@@ -285,12 +285,7 @@ export default function BomResultPage({ id }: BomResultPageProps) {
   const uploadedLabel = summary?.uploadedAt
     ? formatUploadedAt(summary.uploadedAt)
     : formatUploadedAt(result.analyzed_at)
-  const callLine =
-    flagged > 0
-      ? `${flagged} part${flagged === 1 ? '' : 's'} need a call`
-      : pendingCount > 0
-        ? stillLookingUpLabel(pendingCount)
-        : 'Nothing needs a call'
+  const callLine = bomCallHeadline(result)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden font-mk-sans">

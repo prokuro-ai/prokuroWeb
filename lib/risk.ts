@@ -237,3 +237,23 @@ export function portfolioBadgeFromSummary(summary: {
           : 'Clear'
   return PORTFOLIO_BADGE[band]
 }
+
+/**
+ * Header line under the BOM title. Blank-MPN boards must not read as "Clear /
+ * nothing needs a call" — that looks clean when the file is useless.
+ */
+export function bomCallHeadline(result: AnalyzeResult): string {
+  const flagged = (result.summary.red_count ?? 0) + (result.summary.yellow_count ?? 0)
+  const pending = pendingLineCount(result)
+  const withMpn = result.lines.filter((line) => Boolean(line.mpn?.trim())).length
+  if (result.lines.length > 0 && withMpn === 0) {
+    return 'No part numbers'
+  }
+  if (flagged > 0) {
+    return `${flagged} part${flagged === 1 ? '' : 's'} need a call`
+  }
+  if (pending > 0) {
+    return stillLookingUpLabel(pending)
+  }
+  return 'Nothing needs a call'
+}

@@ -6,6 +6,7 @@ import { appColHead, appField, appSheet } from '@/components/app/chrome'
 import LineDetail from '@/components/app/LineDetail'
 import { BomConflictError } from '@/lib/api'
 import { leadLabel, lineStatusLabel, riskTone, stockHot, stockLabel } from '@/lib/bomLineDisplay'
+import { DIST_SKU_LINE_WARNING, looksLikeDistSku } from '@/lib/distSku'
 import { extendedPrice } from '@/lib/linePrice'
 import { money } from '@/lib/purchaseDisplay'
 import { commitMatchedMpn, useSpecMatches } from '@/lib/specMatchClient'
@@ -260,6 +261,11 @@ export default function BomPartsTable({
                         )}
                         <div className="min-w-0">
                           <span className="mk-data block truncate text-mk-ink">{line.mpn || '—'}</span>
+                          {looksLikeDistSku(line.mpn) ? (
+                            <span className="mt-0.5 block text-[12px] text-mk-amber">
+                              {DIST_SKU_LINE_WARNING}
+                            </span>
+                          ) : null}
                           {line.description ? (
                             <span className="mt-0.5 block truncate text-[12px] text-mk-ink-subtle">
                               {line.description}
