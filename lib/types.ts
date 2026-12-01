@@ -218,7 +218,7 @@ export interface AnalyzeResult {
   analyzed_at: string
 }
 
-export type PurchaseProviderId = 'digikey' | 'mouser'
+export type PurchaseProviderId = 'digikey' | 'mouser' | 'newark'
 
 export type PurchaseStatus =
   | 'quoted'
