@@ -413,7 +413,7 @@ describe('noteText', () => {
       noteText({ kind: 'lifecycle', status: 'not_carried' }, 'USD'),
       noteText({ kind: 'compared_sources', sources: 3, saves: 1 }, 'USD'),
     ]
-    for (const note of notes) expect(note?.text).not.toMatch(/digi-?key|mouser/i)
+    for (const note of notes) expect(note?.text).not.toMatch(/digi-?key|mouser|newark|element14|farnell/i)
   })
 
   it('ignores note kinds it does not know', () => {

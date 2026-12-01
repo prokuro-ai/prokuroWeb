@@ -120,7 +120,7 @@ describe('SourcingPage sourcing plan', () => {
     expect(within(plan).getByText('Out of stock')).toBeInTheDocument()
     expect(within(plan).getByText(/hits a price break and saves \$1\.25/)).toBeInTheDocument()
     expect(within(plan).getByText(/No source lists this part number/)).toBeInTheDocument()
-    expect(document.body.textContent).not.toMatch(/digi-?key|mouser/i)
+    expect(document.body.textContent).not.toMatch(/digi-?key|mouser|newark|element14|farnell/i)
     expect(within(plan).getByText('Raises 1 line to the planned quantity.')).toBeInTheDocument()
 
     await user.click(within(plan).getByRole('button', { name: 'Use B2-ALT' }))

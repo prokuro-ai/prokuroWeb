@@ -10,7 +10,7 @@ describe('supplierSearchUrl', () => {
 
   it('builds an encoded Digi-Key search URL without putting the name in the label constant', () => {
     expect(SUPPLIER_LINK_LABEL).toBe('Open supplier page')
-    expect(SUPPLIER_LINK_LABEL.toLowerCase()).not.toMatch(/digi|mouser/)
+    expect(SUPPLIER_LINK_LABEL.toLowerCase()).not.toMatch(/digi|mouser|newark|element14|farnell/)
     expect(supplierSearchUrl(' TPS62840DLCR ')).toBe(
       'https://www.digikey.com/en/products/result?keywords=TPS62840DLCR',
     )
