@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasPendingLookups } from '@/hooks/use-boms'
+import { hasPendingLookups, pendingBomIds } from '@/hooks/use-boms'
 import type { BomSummary } from '@/lib/types'
 
 function bom(partial: Partial<BomSummary>): BomSummary {
@@ -28,5 +28,18 @@ describe('hasPendingLookups', () => {
     expect(hasPendingLookups([])).toBe(false)
     expect(hasPendingLookups([bom({})])).toBe(false)
     expect(hasPendingLookups([bom({ pendingCount: 0 })])).toBe(false)
+  })
+})
+
+describe('pendingBomIds', () => {
+  it('returns only pending BOM ids, capped for refresh batching', () => {
+    const boms = [
+      bom({ id: 'a', pendingCount: 2 }),
+      bom({ id: 'b', pendingCount: 0 }),
+      bom({ id: 'c', pendingCount: 9 }),
+      bom({ id: 'd', pendingCount: 1 }),
+    ]
+    expect(pendingBomIds(boms, 2)).toEqual(['a', 'c'])
+    expect(pendingBomIds(boms)).toEqual(['a', 'c', 'd'])
   })
 })
