@@ -107,9 +107,11 @@ export default function BomsPage() {
       ? undefined
       : [
           `${boms.length} BOM${boms.length === 1 ? '' : 's'}`,
-          totalAtRisk > 0
-            ? `${totalAtRisk} part${totalAtRisk === 1 ? '' : 's'} need a call`
-            : 'nothing needs a call',
+          ...(totalAtRisk > 0
+            ? [`${totalAtRisk} part${totalAtRisk === 1 ? '' : 's'} need a call`]
+            : pending === 0 && noMatch === 0
+              ? ['nothing needs a call']
+              : []),
           ...(pending > 0 ? [stillLookingUpLabel(pending)] : []),
           ...(noMatch > 0 ? [`${noMatch.toLocaleString()} with no catalog match`] : []),
         ].join(' · ')

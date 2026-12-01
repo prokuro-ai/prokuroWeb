@@ -9,6 +9,7 @@ import {
   whyThisScore,
 } from '@/lib/decision'
 import { MPN_LIKE } from '@/lib/cart'
+import { DIST_SKU_LINE_WARNING, looksLikeDistSku } from '@/lib/distSku'
 import { specMatchCostLabel, type SpecMatch } from '@/lib/specMatch'
 import type { AnalyzedLine } from '@/lib/types'
 
@@ -27,6 +28,10 @@ export default function LineDetail({
 
   return (
     <div className="min-w-0 space-y-4">
+      {looksLikeDistSku(line.mpn) ? (
+        <p className="text-[13px] leading-relaxed text-mk-amber">{DIST_SKU_LINE_WARNING}</p>
+      ) : null}
+
       <div>
         <p className="mk-eyebrow">Why this score</p>
         <p className="mt-1.5 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-mk-ink">
