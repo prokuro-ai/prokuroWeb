@@ -1,12 +1,19 @@
-import { buyerJob } from '@/lib/buyerJob'
 import { MPN_LIKE } from '@/lib/cart'
 import { briefAlternate } from '@/lib/decision'
 import type { AnalyzedLine } from '@/lib/types'
 
-/** Lines a buyer cannot (or should not) keep buying as-is. */
+/**
+ * True only when this MPN cannot (or must not) be purchased as-is.
+ * Long factory lead with stock is still buyable — do not push "Buy an alternate instead".
+ */
 export function lineNeedsAlternate(line: AnalyzedLine): boolean {
-  const job = buyerJob(line)
-  return job === 'cant_buy' || job === 'obsolete' || job === 'unmatched'
+  const life = line.lifecycle_status?.toLowerCase() ?? ''
+  const avail = line.availability_status?.toLowerCase() ?? ''
+  const match = line.match_status?.toLowerCase() ?? ''
+  if (match === 'none' || avail === 'nomatch') return true
+  if (life === 'eol' || life === 'discontinued' || life === 'nrnd') return true
+  if (avail === 'outofstock') return true
+  return false
 }
 
 function pushMpn(out: string[], seen: Set<string>, raw: string | null | undefined) {
