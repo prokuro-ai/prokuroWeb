@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { lineAmlAlternates, lineNeedsAlternate } from '@/lib/lineNeedsAlternate'
+import {
+  lineAmlAlternates,
+  lineAmlCandidates,
+  lineNeedsAlternate,
+  lineSuggestedReplacements,
+} from '@/lib/lineNeedsAlternate'
 import type { AnalyzedLine } from '@/lib/types'
 
 function line(overrides: Partial<AnalyzedLine> = {}): AnalyzedLine {
@@ -37,15 +42,23 @@ describe('lineNeedsAlternate', () => {
   })
 })
 
-describe('lineAmlAlternates', () => {
-  it('dedupes AML and brief alternate', () => {
-    expect(
-      lineAmlAlternates(
-        line({
-          aml_candidates: ['L7805CV', 'l7805cv', ''],
-          brief: { alternate: 'UA7805CKCS' } as AnalyzedLine['brief'],
-        }),
-      ),
-    ).toEqual(['L7805CV', 'UA7805CKCS'])
+describe('line alternate sources', () => {
+  it('keeps AML and brief replacements separate', () => {
+    const row = line({
+      aml_candidates: ['L7805CV', 'l7805cv', ''],
+      brief: { alternate: 'UA7805CKCS' } as AnalyzedLine['brief'],
+    })
+    expect(lineAmlCandidates(row)).toEqual(['L7805CV'])
+    expect(lineSuggestedReplacements(row)).toEqual(['UA7805CKCS'])
+    expect(lineAmlAlternates(row)).toEqual(['L7805CV', 'UA7805CKCS'])
+  })
+
+  it('does not re-label an AML part as a suggested replacement', () => {
+    const row = line({
+      aml_candidates: ['FTSSC900PS01'],
+      brief: { alternate: 'FTSSC900PS01' } as AnalyzedLine['brief'],
+    })
+    expect(lineAmlCandidates(row)).toEqual(['FTSSC900PS01'])
+    expect(lineSuggestedReplacements(row)).toEqual([])
   })
 })

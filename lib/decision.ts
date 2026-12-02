@@ -225,7 +225,7 @@ export function buildLineDecision(line: AnalyzedLine): LineDecision {
     recommendedAlternate: alternate,
     recommendedAlternateNote: alternate
       ? `${alternate} is listed on your AML. Confirm footprint, firmware, and qualification status before swapping.`
-      : 'No approved alternate on this line. Parametric drop-ins still need engineering sign-off against your AML process.',
+      : 'No approved alternate on this line. Same-spec substitutes still need engineering sign-off against your AML process.',
     nextAction,
     costNote,
   }
