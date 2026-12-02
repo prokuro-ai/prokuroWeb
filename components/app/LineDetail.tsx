@@ -2,35 +2,98 @@
 
 import { appTextBtn } from '@/components/app/chrome'
 import {
-  briefAlternate,
   buildLineDecision,
   thisWeekCostNote,
   thisWeekNextAction,
   whyThisScore,
 } from '@/lib/decision'
-import { MPN_LIKE } from '@/lib/cart'
 import { DIST_SKU_LINE_WARNING, looksLikeDistSku } from '@/lib/distSku'
+import { lineAmlAlternates, lineNeedsAlternate } from '@/lib/lineNeedsAlternate'
 import { specMatchCostLabel, type SpecMatch } from '@/lib/specMatch'
 import type { AnalyzedLine } from '@/lib/types'
 
 export default function LineDetail({
   line,
   matches = [],
+  matchesLoading = false,
   onUse,
 }: {
   line: AnalyzedLine
   matches?: SpecMatch[]
+  matchesLoading?: boolean
   onUse?: (mpn: string) => void
 }) {
   const decision = buildLineDecision(line)
-  const suggested = briefAlternate(line)
-  const suggestedPart = suggested && MPN_LIKE.test(suggested) ? suggested : null
+  const needsAlternate = lineNeedsAlternate(line)
+  const amlParts = lineAmlAlternates(line)
+  const matchMpns = new Set(matches.map((match) => match.mpn.trim().toUpperCase()))
+  const amlOnly = amlParts.filter((mpn) => !matchMpns.has(mpn.toUpperCase()))
+  const hasActionable = amlOnly.length > 0 || matches.length > 0
+
+  const alternateBlock = (
+    <div>
+      <p className="mk-eyebrow">{needsAlternate ? 'Buy an alternate instead' : 'Alternates from your AML'}</p>
+      {needsAlternate && !hasActionable && matchesLoading ? (
+        <p className="mt-1.5 text-[13px] leading-relaxed text-mk-ink-muted">Looking up in-stock substitutes…</p>
+      ) : null}
+      {needsAlternate && !hasActionable && !matchesLoading ? (
+        <p className="mt-1.5 text-[13px] leading-relaxed text-mk-ink-muted">
+          No in-stock substitute surfaced for this line. Confirm an AML part with engineering or dual-source before the
+          next buy.
+        </p>
+      ) : null}
+      {!needsAlternate && amlOnly.length === 0 && matches.length === 0 ? (
+        <p className="mt-1.5 text-[13px] text-mk-ink-subtle">{decision.recommendedAlternateNote}</p>
+      ) : null}
+      {amlOnly.map((mpn) => (
+        <div key={`aml-${mpn}`} className="mt-1.5">
+          <p className="text-[13px] leading-relaxed text-mk-ink">{mpn}</p>
+          <p className="mt-1 text-[12px] leading-relaxed text-mk-ink-subtle">Listed on your AML</p>
+          {onUse ? (
+            <button type="button" className={`${appTextBtn} mt-1.5`} onClick={() => onUse(mpn)}>
+              {`Use ${mpn}`}
+            </button>
+          ) : null}
+        </div>
+      ))}
+      {matches.map((match) => {
+        const specs = match.specs
+          .map((spec) => spec.value.trim())
+          .filter(Boolean)
+          .join(' · ')
+        const cost = specMatchCostLabel(match.cost)
+        return (
+          <div key={match.mpn} className="mt-1.5">
+            <p className="text-[13px] leading-relaxed text-mk-ink">{match.mpn}</p>
+            {specs ? (
+              <p className="mt-1.5 text-[13px] leading-relaxed text-mk-ink-subtle">{specs}</p>
+            ) : null}
+            {cost ? (
+              <p className="mt-1.5 text-[13px] leading-relaxed text-mk-ink-subtle">{cost}</p>
+            ) : null}
+            {onUse ? (
+              <button type="button" className={`${appTextBtn} mt-1.5`} onClick={() => onUse(match.mpn)}>
+                {`Use ${match.mpn}`}
+              </button>
+            ) : null}
+          </div>
+        )
+      })}
+      {hasActionable ? (
+        <p className="mt-2 text-[12px] leading-relaxed text-mk-ink-subtle">
+          Confirm footprint, firmware, and qualification before swapping.
+        </p>
+      ) : null}
+    </div>
+  )
 
   return (
     <div className="min-w-0 space-y-4">
       {looksLikeDistSku(line.mpn) ? (
         <p className="text-[13px] leading-relaxed text-mk-amber">{DIST_SKU_LINE_WARNING}</p>
       ) : null}
+
+      {needsAlternate ? alternateBlock : null}
 
       <div>
         <p className="mk-eyebrow">Why this score</p>
@@ -45,42 +108,7 @@ export default function LineDetail({
         <p className="mt-2 text-[12px] leading-relaxed text-mk-ink-muted">{thisWeekCostNote(line)}</p>
       </div>
 
-      <div>
-        <p className="mk-eyebrow">Alternates from your AML</p>
-        {suggestedPart ? (
-          <p className="mt-1.5 text-[13px] leading-relaxed text-mk-ink">{`Suggested: ${suggestedPart}`}</p>
-        ) : null}
-        <p className="mt-1.5 text-[13px] text-mk-ink-subtle">{decision.recommendedAlternateNote}</p>
-      </div>
-
-      {matches.length > 0 ? (
-        <div>
-          <p className="mk-eyebrow">Same published specs</p>
-          {matches.map((match) => {
-            const specs = match.specs
-              .map((spec) => spec.value.trim())
-              .filter(Boolean)
-              .join(' · ')
-            const cost = specMatchCostLabel(match.cost)
-            return (
-              <div key={match.mpn} className="mt-1.5">
-                <p className="text-[13px] leading-relaxed text-mk-ink">{match.mpn}</p>
-                {specs ? (
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-mk-ink-subtle">{specs}</p>
-                ) : null}
-                {cost ? (
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-mk-ink-subtle">{cost}</p>
-                ) : null}
-                {onUse ? (
-                  <button type="button" className={`${appTextBtn} mt-1.5`} onClick={() => onUse(match.mpn)}>
-                    {`Use ${match.mpn}`}
-                  </button>
-                ) : null}
-              </div>
-            )
-          })}
-        </div>
-      ) : null}
+      {!needsAlternate ? alternateBlock : null}
 
       {(line.hts_code ||
         line.tariff_notes ||

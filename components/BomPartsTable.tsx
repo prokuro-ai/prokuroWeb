@@ -60,11 +60,12 @@ function OpenLineDetail({
   onCommitted?: (lines: AnalyzedLine[], version: number) => void
   onConflict?: () => void
 }) {
-  const matches = useSpecMatches(line.mpn, line.quantity ?? 0)
+  const { matches, loading } = useSpecMatches(line.mpn, line.quantity ?? 0)
   return (
     <LineDetail
       line={line}
       matches={matches}
+      matchesLoading={loading}
       onUse={
         bomId != null && version != null && onCommitted
           ? (mpn) => {

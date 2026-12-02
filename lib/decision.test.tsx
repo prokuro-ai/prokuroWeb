@@ -195,14 +195,35 @@ describe('LineDetail', () => {
         }}
       />,
     )
+    expect(screen.getByText('Buy an alternate instead')).toBeTruthy()
     expect(screen.getByText('Out of stock at tracked distributors')).toBeTruthy()
     expect(screen.getByText('Place a bridge buy this week.')).toBeTruthy()
     expect(screen.getByText('No duty on this line.')).toBeTruthy()
-    expect(screen.getByText(/TPS62840DLCT/)).toBeTruthy()
+    expect(screen.getByText('TPS62840DLCT')).toBeTruthy()
+    expect(screen.getByText('Listed on your AML')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Use TPS62840DLCT' })).toBeNull()
-    expect(screen.queryByText('Same published specs')).toBeNull()
     expect(screen.queryByText(/Looking up a replacement/)).toBeNull()
     expect(screen.queryByText('Qualify the alternate. Stock will not cover the run.')).toBeNull()
+  })
+
+  it('lets the buyer Use an AML alternate on an unavailable line', async () => {
+    const onUse = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <LineDetail
+        line={{
+          ...base,
+          availability_status: 'outofstock',
+          total_avail: 0,
+          risk_level: 'yellow',
+          aml_candidates: ['TPS62840DLCT'],
+        }}
+        onUse={onUse}
+      />,
+    )
+    expect(screen.getByText('Buy an alternate instead')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Use TPS62840DLCT' }))
+    expect(onUse).toHaveBeenCalledWith('TPS62840DLCT')
   })
 
   it('shows a same-spec card and omits the cost sentence when prices are not comparable', async () => {
@@ -225,7 +246,7 @@ describe('LineDetail', () => {
         onUse={onUse}
       />,
     )
-    expect(screen.getByText(/No approved alternate on this line/)).toBeTruthy()
+    expect(screen.getByText('Alternates from your AML')).toBeTruthy()
     expect(screen.getByText('GRM188R61A106KE69')).toBeTruthy()
     expect(screen.getByText('10 µF · 10 V · 0603 (1608 Metric)')).toBeTruthy()
     expect(screen.queryByText(/Saves/)).toBeNull()
