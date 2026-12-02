@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import EmptyState from '@/components/app/EmptyState'
 import QtyInput from '@/components/app/QtyInput'
 import { appColHead, appField, appGhostBtn, appSheet, appTextBtn } from '@/components/app/chrome'
@@ -67,7 +67,7 @@ export default function PartsCatalog({
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({})
-  const pagesRef = useRef<HTMLElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
 
   const buildCount = Math.max(1, Number.parseInt(builds, 10) || 1)
   const inCart = useMemo(() => new Map(cart.map((line) => [line.key, line.quantity])), [cart])
@@ -110,7 +110,7 @@ export default function PartsCatalog({
 
   function goTo(next: number) {
     setPage(next)
-    pagesRef.current?.scrollIntoView?.({ block: 'nearest' })
+    listRef.current?.scrollIntoView?.({ block: 'nearest' })
   }
 
   function addPart(part: CatalogPart) {
@@ -179,38 +179,7 @@ export default function PartsCatalog({
         </p>
       ) : null}
 
-      {showPages ? (
-        <nav
-          ref={pagesRef}
-          aria-label="Pages"
-          className="flex flex-wrap items-center gap-1 border-b border-mk-line px-4 py-2 sm:px-5"
-        >
-          {pageItems(current, pageCount).map((item, index) =>
-            item === 'gap' ? (
-              <span key={`gap-${index}`} aria-hidden className="px-1 text-[12px] tabular-nums text-mk-ink-subtle">
-                …
-              </span>
-            ) : (
-              <button
-                key={item}
-                type="button"
-                aria-label={`Page ${item + 1}`}
-                aria-current={item === current ? 'page' : undefined}
-                onClick={() => goTo(item)}
-                className={
-                  item === current
-                    ? `inline-flex h-8 min-w-8 items-center justify-center rounded-[8px] bg-mk-ink px-1.5 text-[13px] font-medium tabular-nums text-mk-canvas ${pageFocus}`
-                    : `inline-flex h-8 min-w-8 items-center justify-center rounded-[8px] px-1.5 text-[13px] font-medium tabular-nums text-mk-ink-muted hover:bg-mk-raised hover:text-mk-ink ${pageFocus}`
-                }
-              >
-                {item + 1}
-              </button>
-            ),
-          )}
-        </nav>
-      ) : null}
-
-      <div className="overflow-x-auto">
+      <div ref={listRef} className="overflow-x-auto">
         <table className="w-full min-w-[680px] table-fixed border-collapse text-left text-[13px]">
           <thead>
             <tr className="border-b border-mk-line">
@@ -297,23 +266,52 @@ export default function PartsCatalog({
         </div>
       ) : null}
       {showPages ? (
-        <div className="flex items-center justify-between gap-4 border-t border-mk-line px-4 py-2.5 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-mk-line px-4 py-2.5 sm:px-5">
           <span className="text-[12px] tabular-nums text-mk-ink-subtle">
             {(start + 1).toLocaleString()}–{end.toLocaleString()} of {rows.length.toLocaleString()}
           </span>
-          <div className="flex items-center gap-4">
-            <button type="button" onClick={() => goTo(current - 1)} disabled={current === 0} className={appTextBtn}>
-              Previous
-            </button>
+          <nav aria-label="Pages" className="ml-auto flex items-center">
             <button
               type="button"
+              aria-label="Previous"
+              onClick={() => goTo(current - 1)}
+              disabled={current === 0}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-mk-ink-muted hover:bg-mk-raised hover:text-mk-ink disabled:pointer-events-none disabled:opacity-40 ${pageFocus}`}
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden />
+            </button>
+            {pageItems(current, pageCount).map((item, index) =>
+              item === 'gap' ? (
+                <span key={`gap-${index}`} aria-hidden className="px-1 text-[13px] tabular-nums text-mk-ink-subtle">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  aria-label={`Page ${item + 1}`}
+                  aria-current={item === current ? 'page' : undefined}
+                  onClick={() => goTo(item)}
+                  className={
+                    item === current
+                      ? `inline-flex h-8 min-w-8 items-center justify-center rounded-[8px] bg-mk-accent px-1.5 text-[13px] font-medium tabular-nums text-mk-on-accent ${pageFocus}`
+                      : `inline-flex h-8 min-w-8 items-center justify-center rounded-[8px] px-1.5 text-[13px] tabular-nums text-mk-ink-muted hover:bg-mk-raised hover:text-mk-ink ${pageFocus}`
+                  }
+                >
+                  {item + 1}
+                </button>
+              ),
+            )}
+            <button
+              type="button"
+              aria-label="Next"
               onClick={() => goTo(current + 1)}
               disabled={current >= pageCount - 1}
-              className={appTextBtn}
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-[8px] text-mk-ink-muted hover:bg-mk-raised hover:text-mk-ink disabled:pointer-events-none disabled:opacity-40 ${pageFocus}`}
             >
-              Next
+              <ChevronRight className="h-4 w-4" aria-hidden />
             </button>
-          </div>
+          </nav>
         </div>
       ) : null}
     </div>
