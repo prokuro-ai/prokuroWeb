@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Search } from 'lucide-react'
 import EmptyState from '@/components/app/EmptyState'
@@ -13,6 +13,23 @@ import { isPendingLine, lifecycleLabel, lineRiskLevel } from '@/lib/risk'
 
 const ALL = 'all'
 const PAGE_SIZE = 25
+
+const pageFocus =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mk-accent/35 focus-visible:ring-offset-2 focus-visible:ring-offset-mk-canvas transition-[background-color,color] duration-[160ms] ease-[var(--ease-mk-out)]'
+
+function pageItems(current: number, count: number): Array<number | 'gap'> {
+  const keep = new Set<number>([0, count - 1])
+  for (let index = current - 1; index <= current + 1; index += 1) {
+    if (index >= 0 && index < count) keep.add(index)
+  }
+  const items: Array<number | 'gap'> = []
+  for (const index of [...keep].sort((a, b) => a - b)) {
+    const previous = items.at(-1)
+    if (typeof previous === 'number' && index - previous > 1) items.push('gap')
+    items.push(index)
+  }
+  return items
+}
 
 function usedOn(part: CatalogPart, boardId: string): string {
   if (boardId !== ALL) {
@@ -50,6 +67,7 @@ export default function PartsCatalog({
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({})
+  const pagesRef = useRef<HTMLElement>(null)
 
   const buildCount = Math.max(1, Number.parseInt(builds, 10) || 1)
   const inCart = useMemo(() => new Map(cart.map((line) => [line.key, line.quantity])), [cart])
@@ -88,6 +106,12 @@ export default function PartsCatalog({
   const start = current * PAGE_SIZE
   const visible = rows.slice(start, start + PAGE_SIZE)
   const end = start + visible.length
+  const showPages = !loading && rows.length > PAGE_SIZE
+
+  function goTo(next: number) {
+    setPage(next)
+    pagesRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }
 
   function addPart(part: CatalogPart) {
     const draft = Number.parseInt(qtyDrafts[part.key] ?? '', 10)
@@ -153,6 +177,37 @@ export default function PartsCatalog({
         <p className="border-b border-mk-line px-5 py-2 text-[12px] text-mk-ink-subtle">
           {failed} {failed === 1 ? 'board' : 'boards'} didn’t load. Their parts are missing from this list.
         </p>
+      ) : null}
+
+      {showPages ? (
+        <nav
+          ref={pagesRef}
+          aria-label="Pages"
+          className="flex flex-wrap items-center gap-1 border-b border-mk-line px-4 py-2 sm:px-5"
+        >
+          {pageItems(current, pageCount).map((item, index) =>
+            item === 'gap' ? (
+              <span key={`gap-${index}`} aria-hidden className="px-1 text-[12px] tabular-nums text-mk-ink-subtle">
+                …
+              </span>
+            ) : (
+              <button
+                key={item}
+                type="button"
+                aria-label={`Page ${item + 1}`}
+                aria-current={item === current ? 'page' : undefined}
+                onClick={() => goTo(item)}
+                className={
+                  item === current
+                    ? `inline-flex h-8 min-w-8 items-center justify-center rounded-[8px] bg-mk-ink px-1.5 text-[13px] font-medium tabular-nums text-mk-canvas ${pageFocus}`
+                    : `inline-flex h-8 min-w-8 items-center justify-center rounded-[8px] px-1.5 text-[13px] font-medium tabular-nums text-mk-ink-muted hover:bg-mk-raised hover:text-mk-ink ${pageFocus}`
+                }
+              >
+                {item + 1}
+              </button>
+            ),
+          )}
+        </nav>
       ) : null}
 
       <div className="overflow-x-auto">
@@ -241,18 +296,18 @@ export default function PartsCatalog({
           No parts match this view.
         </div>
       ) : null}
-      {!loading && rows.length > PAGE_SIZE ? (
+      {showPages ? (
         <div className="flex items-center justify-between gap-4 border-t border-mk-line px-4 py-2.5 sm:px-5">
           <span className="text-[12px] tabular-nums text-mk-ink-subtle">
             {(start + 1).toLocaleString()}–{end.toLocaleString()} of {rows.length.toLocaleString()}
           </span>
           <div className="flex items-center gap-4">
-            <button type="button" onClick={() => setPage(current - 1)} disabled={current === 0} className={appTextBtn}>
+            <button type="button" onClick={() => goTo(current - 1)} disabled={current === 0} className={appTextBtn}>
               Previous
             </button>
             <button
               type="button"
-              onClick={() => setPage(current + 1)}
+              onClick={() => goTo(current + 1)}
               disabled={current >= pageCount - 1}
               className={appTextBtn}
             >

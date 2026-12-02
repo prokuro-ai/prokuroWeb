@@ -116,6 +116,14 @@ describe('PartsCatalog', () => {
     expect(screen.getAllByRole('button', { name: 'Add' })).toHaveLength(25)
     expect(screen.queryByLabelText('Quantity of PART25')).not.toBeInTheDocument()
     expect(screen.getByText('1–25 of 30')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page')
+
+    await user.click(screen.getByRole('button', { name: 'Page 2' }))
+    expect(screen.getByLabelText('Quantity of PART25')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page')
+
+    await user.click(screen.getByRole('button', { name: 'Previous' }))
+    expect(screen.queryByLabelText('Quantity of PART25')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getAllByRole('button', { name: 'Add' })).toHaveLength(5)
