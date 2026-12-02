@@ -12,6 +12,7 @@ describe('looksLikeDistSku', () => {
     expect(looksLikeDistSku('GRM155R61A104KA01D')).toBe(false)
     expect(looksLikeDistSku('ECS-2520MV-480-BN-TR')).toBe(false)
     expect(looksLikeDistSku('LM358DR2G')).toBe(false)
+    expect(looksLikeDistSku('1587940-1')).toBe(false)
     expect(looksLikeDistSku(null)).toBe(false)
     expect(looksLikeDistSku('')).toBe(false)
   })

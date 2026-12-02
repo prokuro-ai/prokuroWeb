@@ -8,9 +8,35 @@ import {
   whyThisScore,
 } from '@/lib/decision'
 import { DIST_SKU_LINE_WARNING, looksLikeDistSku } from '@/lib/distSku'
-import { lineAmlAlternates, lineNeedsAlternate } from '@/lib/lineNeedsAlternate'
+import {
+  lineAmlCandidates,
+  lineNeedsAlternate,
+  lineSuggestedReplacements,
+} from '@/lib/lineNeedsAlternate'
 import { specMatchCostLabel, type SpecMatch } from '@/lib/specMatch'
 import type { AnalyzedLine } from '@/lib/types'
+
+function AlternateRow({
+  mpn,
+  note,
+  onUse,
+}: {
+  mpn: string
+  note: string
+  onUse?: (mpn: string) => void
+}) {
+  return (
+    <div className="mt-1.5">
+      <p className="text-[13px] leading-relaxed text-mk-ink">{mpn}</p>
+      <p className="mt-1 text-[12px] leading-relaxed text-mk-ink-subtle">{note}</p>
+      {onUse ? (
+        <button type="button" className={`${appTextBtn} mt-1.5`} onClick={() => onUse(mpn)}>
+          {`Use ${mpn}`}
+        </button>
+      ) : null}
+    </div>
+  )
+}
 
 export default function LineDetail({
   line,
@@ -25,10 +51,12 @@ export default function LineDetail({
 }) {
   const decision = buildLineDecision(line)
   const needsAlternate = lineNeedsAlternate(line)
-  const amlParts = lineAmlAlternates(line)
+  const amlParts = lineAmlCandidates(line)
+  const suggestedParts = lineSuggestedReplacements(line)
   const matchMpns = new Set(matches.map((match) => match.mpn.trim().toUpperCase()))
   const amlOnly = amlParts.filter((mpn) => !matchMpns.has(mpn.toUpperCase()))
-  const hasActionable = amlOnly.length > 0 || matches.length > 0
+  const suggestedOnly = suggestedParts.filter((mpn) => !matchMpns.has(mpn.toUpperCase()))
+  const hasActionable = amlOnly.length > 0 || suggestedOnly.length > 0 || matches.length > 0
 
   const alternateBlock = (
     <div>
@@ -42,19 +70,14 @@ export default function LineDetail({
           next buy.
         </p>
       ) : null}
-      {!needsAlternate && amlOnly.length === 0 && matches.length === 0 ? (
+      {!needsAlternate && !hasActionable ? (
         <p className="mt-1.5 text-[13px] text-mk-ink-subtle">{decision.recommendedAlternateNote}</p>
       ) : null}
       {amlOnly.map((mpn) => (
-        <div key={`aml-${mpn}`} className="mt-1.5">
-          <p className="text-[13px] leading-relaxed text-mk-ink">{mpn}</p>
-          <p className="mt-1 text-[12px] leading-relaxed text-mk-ink-subtle">Listed on your AML</p>
-          {onUse ? (
-            <button type="button" className={`${appTextBtn} mt-1.5`} onClick={() => onUse(mpn)}>
-              {`Use ${mpn}`}
-            </button>
-          ) : null}
-        </div>
+        <AlternateRow key={`aml-${mpn}`} mpn={mpn} note="Listed on your AML" onUse={onUse} />
+      ))}
+      {suggestedOnly.map((mpn) => (
+        <AlternateRow key={`sug-${mpn}`} mpn={mpn} note="Suggested replacement" onUse={onUse} />
       ))}
       {matches.map((match) => {
         const specs = match.specs

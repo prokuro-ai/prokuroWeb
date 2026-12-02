@@ -200,7 +200,8 @@ describe('LineDetail', () => {
     expect(screen.getByText('Place a bridge buy this week.')).toBeTruthy()
     expect(screen.getByText('No duty on this line.')).toBeTruthy()
     expect(screen.getByText('TPS62840DLCT')).toBeTruthy()
-    expect(screen.getByText('Listed on your AML')).toBeTruthy()
+    expect(screen.getByText('Suggested replacement')).toBeTruthy()
+    expect(screen.queryByText('Listed on your AML')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Use TPS62840DLCT' })).toBeNull()
     expect(screen.queryByText(/Looking up a replacement/)).toBeNull()
     expect(screen.queryByText('Qualify the alternate. Stock will not cover the run.')).toBeNull()
@@ -222,6 +223,7 @@ describe('LineDetail', () => {
       />,
     )
     expect(screen.getByText('Buy an alternate instead')).toBeTruthy()
+    expect(screen.getByText('Listed on your AML')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Use TPS62840DLCT' }))
     expect(onUse).toHaveBeenCalledWith('TPS62840DLCT')
   })
