@@ -265,13 +265,36 @@ describe('LineDetail', () => {
         onUse={onUse}
       />,
     )
-    expect(screen.getByText('Alternates from your AML')).toBeTruthy()
+    expect(screen.getByText('Listed substitutes')).toBeTruthy()
+    expect(screen.queryByText('Alternates from your AML')).toBeNull()
     expect(screen.getByText('GRM188R61A106KE69')).toBeTruthy()
     expect(screen.getByText('10 µF · 10 V · 0603 (1608 Metric)')).toBeTruthy()
+    expect(screen.getByText(/Listed substitutes are not AML-approved/)).toBeTruthy()
     expect(screen.queryByText(/Saves/)).toBeNull()
     expect(screen.queryByText(/Costs/)).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Use GRM188R61A106KE69' }))
     expect(onUse).toHaveBeenCalledWith('GRM188R61A106KE69')
+  })
+
+  it('dedupes duplicate match MPNs in the UI', () => {
+    render(
+      <LineDetail
+        line={base}
+        matches={[
+          {
+            mpn: 'GRM188R61A106KE69',
+            specs: [{ name: 'Capacitance', value: '10 µF' }],
+            cost: null,
+          },
+          {
+            mpn: 'grm188r61a106ke69',
+            specs: [{ name: 'Capacitance', value: 'dup' }],
+            cost: null,
+          },
+        ]}
+      />,
+    )
+    expect(screen.getAllByText('GRM188R61A106KE69')).toHaveLength(1)
   })
 
   it('shows a savings clause when the prices are comparable', () => {
