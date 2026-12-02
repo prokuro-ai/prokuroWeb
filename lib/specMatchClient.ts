@@ -31,16 +31,22 @@ export function loadSpecMatches(mpn: string, quantity: number): Promise<SpecMatc
   return request
 }
 
-export function useSpecMatches(mpn: string | null | undefined, quantity: number): SpecMatch[] {
+export function useSpecMatches(
+  mpn: string | null | undefined,
+  quantity: number,
+): { matches: SpecMatch[]; loading: boolean } {
   const [matches, setMatches] = useState<SpecMatch[]>([])
+  const [loading, setLoading] = useState(false)
   useEffect(() => {
     const trimmed = mpn?.trim()
     if (!trimmed) {
       setMatches([])
+      setLoading(false)
       return
     }
     let cancelled = false
     setMatches([])
+    setLoading(true)
     loadSpecMatches(trimmed, quantity)
       .then((next) => {
         if (!cancelled) setMatches(next)
@@ -48,11 +54,14 @@ export function useSpecMatches(mpn: string | null | undefined, quantity: number)
       .catch(() => {
         if (!cancelled) setMatches([])
       })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
     return () => {
       cancelled = true
     }
   }, [mpn, quantity])
-  return matches
+  return { matches, loading }
 }
 
 export async function commitMatchedMpn(
