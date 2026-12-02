@@ -1,4 +1,11 @@
-import { addToCart, cartLineFrom, MPN_LIKE, partKey, type CartLine, type CatalogPart } from '@/lib/cart'
+import {
+  addToCart,
+  cartLineFrom,
+  isUsableAlternateMpn,
+  partKey,
+  type CartLine,
+  type CatalogPart,
+} from '@/lib/cart'
 import { briefAlternate } from '@/lib/decision'
 import { money } from '@/lib/purchaseDisplay'
 import type {
@@ -70,7 +77,7 @@ export function alternatesFor(part: CatalogPart | undefined): { mpn: string; app
   const out: { mpn: string; approved: boolean }[] = []
   const push = (raw: string | null | undefined, approved: boolean) => {
     const mpn = raw?.trim()
-    if (!mpn || !MPN_LIKE.test(mpn) || seen.has(partKey(mpn))) return
+    if (!mpn || !isUsableAlternateMpn(mpn) || seen.has(partKey(mpn))) return
     seen.add(partKey(mpn))
     out.push({ mpn, approved })
   }
