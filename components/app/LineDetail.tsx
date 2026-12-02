@@ -157,7 +157,8 @@ export default function LineDetail({
 
       {hasActionable ? (
         <p className="text-[12px] leading-relaxed text-mk-ink-subtle">
-          Confirm footprint, firmware, and qualification before swapping. Listed substitutes are not AML-approved.
+          Confirm footprint, firmware, and qualification before swapping.
+          {usableMatches.length > 0 ? ' Listed substitutes are not AML-approved.' : ''}
         </p>
       ) : null}
     </div>

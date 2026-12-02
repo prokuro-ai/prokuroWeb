@@ -1,4 +1,4 @@
-import { MPN_LIKE } from '@/lib/cart'
+import { isUsableAlternateMpn } from '@/lib/cart'
 import { briefAlternate } from '@/lib/decision'
 import type { AnalyzedLine } from '@/lib/types'
 
@@ -18,7 +18,7 @@ export function lineNeedsAlternate(line: AnalyzedLine): boolean {
 
 function pushMpn(out: string[], seen: Set<string>, raw: string | null | undefined) {
   const mpn = raw?.trim() ?? ''
-  if (!mpn || !MPN_LIKE.test(mpn)) return
+  if (!isUsableAlternateMpn(mpn)) return
   const key = mpn.toUpperCase()
   if (seen.has(key)) return
   seen.add(key)

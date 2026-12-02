@@ -71,4 +71,13 @@ describe('line alternate sources', () => {
     expect(lineAmlCandidates(row)).toEqual(['FTSSC900PS01'])
     expect(lineSuggestedReplacements(row)).toEqual([])
   })
+
+  it('rejects N/A and other placeholder brief alternates', () => {
+    expect(
+      lineSuggestedReplacements(line({ brief: { alternate: 'N/A' } as AnalyzedLine['brief'] })),
+    ).toEqual([])
+    expect(
+      lineSuggestedReplacements(line({ brief: { alternate: 'tbd' } as AnalyzedLine['brief'] })),
+    ).toEqual([])
+  })
 })

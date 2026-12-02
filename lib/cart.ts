@@ -281,11 +281,18 @@ export function isPassive(line: AnalyzedLine): boolean {
 /** Single-token values only; free-text brief advice is not something you can add to a cart. */
 export const MPN_LIKE = /^[A-Z0-9][A-Z0-9\-./#+]{2,39}$/i
 
+/** Reject brief placeholders that match MPN_LIKE (e.g. N/A) but must never be written as an MPN. */
+export function isUsableAlternateMpn(mpn: string | null | undefined): boolean {
+  const trimmed = mpn?.trim() ?? ''
+  if (!trimmed || !MPN_LIKE.test(trimmed)) return false
+  return !/^(n\/a|n\.a\.?|na|none|null|tbd|unknown|-|—|–)$/i.test(trimmed)
+}
+
 function alternateFor(line: AnalyzedLine): { mpn: string; source: SuggestionSource } | null {
-  const aml = line.aml_candidates.map((mpn) => mpn.trim()).find((mpn) => MPN_LIKE.test(mpn))
+  const aml = line.aml_candidates.map((mpn) => mpn.trim()).find((mpn) => isUsableAlternateMpn(mpn))
   if (aml) return { mpn: aml, source: 'Your AML' }
   const brief = briefAlternate(line)
-  if (brief && MPN_LIKE.test(brief)) return { mpn: brief, source: 'Line brief' }
+  if (brief && isUsableAlternateMpn(brief)) return { mpn: brief, source: 'Line brief' }
   return null
 }
 
