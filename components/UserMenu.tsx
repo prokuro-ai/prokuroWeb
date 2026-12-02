@@ -35,6 +35,7 @@ export function MarketingAuthActions() {
     )
   }
 
+  // Book a demo lives in MarketingFooter — keep nav to Login + Try only.
   return (
     <div className="nav-actions">
       <a href={APP_LOGIN_URL} className="nav-text-link">
@@ -43,9 +44,6 @@ export function MarketingAuthActions() {
       <a className="btn btn--primary btn--nav" href={APP_SIGNUP_URL}>
         Try Prokuro
       </a>
-      <Link className="nav-text-link" href={SCHEDULE_DEMO_PATH}>
-        {BOOK_DEMO_LABEL}
-      </Link>
     </div>
   )
 }
