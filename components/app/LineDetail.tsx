@@ -38,52 +38,16 @@ function AlternateRow({
   )
 }
 
-export default function LineDetail({
-  line,
-  matches = [],
-  matchesLoading = false,
+function MatchRows({
+  matches,
   onUse,
 }: {
-  line: AnalyzedLine
-  matches?: SpecMatch[]
-  matchesLoading?: boolean
+  matches: SpecMatch[]
   onUse?: (mpn: string) => void
 }) {
-  const decision = buildLineDecision(line)
-  const needsAlternate = lineNeedsAlternate(line)
-  const currentMpn = line.mpn?.trim().toUpperCase() ?? ''
-  const amlParts = lineAmlCandidates(line).filter((mpn) => mpn.trim().toUpperCase() !== currentMpn)
-  const suggestedParts = lineSuggestedReplacements(line).filter(
-    (mpn) => mpn.trim().toUpperCase() !== currentMpn,
-  )
-  const usableMatches = matches.filter((match) => match.mpn.trim().toUpperCase() !== currentMpn)
-  const matchMpns = new Set(usableMatches.map((match) => match.mpn.trim().toUpperCase()))
-  const amlOnly = amlParts.filter((mpn) => !matchMpns.has(mpn.toUpperCase()))
-  const suggestedOnly = suggestedParts.filter((mpn) => !matchMpns.has(mpn.toUpperCase()))
-  const hasActionable = amlOnly.length > 0 || suggestedOnly.length > 0 || usableMatches.length > 0
-
-  const alternateBlock = (
-    <div>
-      <p className="mk-eyebrow">{needsAlternate ? 'Buy an alternate instead' : 'Alternates from your AML'}</p>
-      {needsAlternate && !hasActionable && matchesLoading ? (
-        <p className="mt-1.5 text-[13px] leading-relaxed text-mk-ink-muted">Looking up in-stock substitutes…</p>
-      ) : null}
-      {needsAlternate && !hasActionable && !matchesLoading ? (
-        <p className="mt-1.5 text-[13px] leading-relaxed text-mk-ink-muted">
-          No in-stock substitute surfaced for this line. Confirm an AML part with engineering or dual-source before the
-          next buy.
-        </p>
-      ) : null}
-      {!needsAlternate && !hasActionable ? (
-        <p className="mt-1.5 text-[13px] text-mk-ink-subtle">{decision.recommendedAlternateNote}</p>
-      ) : null}
-      {amlOnly.map((mpn) => (
-        <AlternateRow key={`aml-${mpn}`} mpn={mpn} note="Listed on your AML" onUse={onUse} />
-      ))}
-      {suggestedOnly.map((mpn) => (
-        <AlternateRow key={`sug-${mpn}`} mpn={mpn} note="Suggested replacement" onUse={onUse} />
-      ))}
-      {usableMatches.map((match) => {
+  return (
+    <>
+      {matches.map((match) => {
         const specs = match.specs
           .map((spec) => spec.value.trim())
           .filter(Boolean)
@@ -106,9 +70,94 @@ export default function LineDetail({
           </div>
         )
       })}
+    </>
+  )
+}
+
+function dedupeMatches(matches: SpecMatch[]): SpecMatch[] {
+  const seen = new Set<string>()
+  const out: SpecMatch[] = []
+  for (const match of matches) {
+    const key = match.mpn.trim().toUpperCase()
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    out.push(match)
+  }
+  return out
+}
+
+export default function LineDetail({
+  line,
+  matches = [],
+  matchesLoading = false,
+  onUse,
+}: {
+  line: AnalyzedLine
+  matches?: SpecMatch[]
+  matchesLoading?: boolean
+  onUse?: (mpn: string) => void
+}) {
+  const decision = buildLineDecision(line)
+  const needsAlternate = lineNeedsAlternate(line)
+  const currentMpn = line.mpn?.trim().toUpperCase() ?? ''
+  const amlParts = lineAmlCandidates(line).filter((mpn) => mpn.trim().toUpperCase() !== currentMpn)
+  const suggestedParts = lineSuggestedReplacements(line).filter(
+    (mpn) => mpn.trim().toUpperCase() !== currentMpn,
+  )
+  const usableMatches = dedupeMatches(
+    matches.filter((match) => match.mpn.trim().toUpperCase() !== currentMpn),
+  )
+  const matchMpns = new Set(usableMatches.map((match) => match.mpn.trim().toUpperCase()))
+  const amlOnly = amlParts.filter((mpn) => !matchMpns.has(mpn.toUpperCase()))
+  const suggestedOnly = suggestedParts.filter((mpn) => !matchMpns.has(mpn.toUpperCase()))
+  const hasAmlOrSuggested = amlOnly.length > 0 || suggestedOnly.length > 0
+  const hasActionable = hasAmlOrSuggested || usableMatches.length > 0
+
+  const alternateBlock = (
+    <div className="space-y-4">
+      {needsAlternate ? <p className="mk-eyebrow">Buy an alternate instead</p> : null}
+
+      {needsAlternate && !hasActionable && matchesLoading ? (
+        <p className="text-[13px] leading-relaxed text-mk-ink-muted">Looking up substitutes…</p>
+      ) : null}
+      {needsAlternate && !hasActionable && !matchesLoading ? (
+        <p className="text-[13px] leading-relaxed text-mk-ink-muted">
+          No substitute surfaced for this line. Confirm an AML part with engineering or dual-source before the next buy.
+        </p>
+      ) : null}
+
+      {(amlOnly.length > 0 || (!needsAlternate && !hasActionable && suggestedOnly.length === 0 && usableMatches.length === 0)) && (
+        <div>
+          <p className="mk-eyebrow">Alternates from your AML</p>
+          {amlOnly.length === 0 ? (
+            <p className="mt-1.5 text-[13px] text-mk-ink-subtle">{decision.recommendedAlternateNote}</p>
+          ) : (
+            amlOnly.map((mpn) => (
+              <AlternateRow key={`aml-${mpn}`} mpn={mpn} note="Listed on your AML" onUse={onUse} />
+            ))
+          )}
+        </div>
+      )}
+
+      {suggestedOnly.length > 0 ? (
+        <div>
+          {!needsAlternate ? <p className="mk-eyebrow">Suggested replacement</p> : null}
+          {suggestedOnly.map((mpn) => (
+            <AlternateRow key={`sug-${mpn}`} mpn={mpn} note="Suggested replacement" onUse={onUse} />
+          ))}
+        </div>
+      ) : null}
+
+      {usableMatches.length > 0 ? (
+        <div>
+          <p className="mk-eyebrow">Listed substitutes</p>
+          <MatchRows matches={usableMatches} onUse={onUse} />
+        </div>
+      ) : null}
+
       {hasActionable ? (
-        <p className="mt-2 text-[12px] leading-relaxed text-mk-ink-subtle">
-          Confirm footprint, firmware, and qualification before swapping.
+        <p className="text-[12px] leading-relaxed text-mk-ink-subtle">
+          Confirm footprint, firmware, and qualification before swapping. Listed substitutes are not AML-approved.
         </p>
       ) : null}
     </div>
