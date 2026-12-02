@@ -51,12 +51,16 @@ export default function LineDetail({
 }) {
   const decision = buildLineDecision(line)
   const needsAlternate = lineNeedsAlternate(line)
-  const amlParts = lineAmlCandidates(line)
-  const suggestedParts = lineSuggestedReplacements(line)
-  const matchMpns = new Set(matches.map((match) => match.mpn.trim().toUpperCase()))
+  const currentMpn = line.mpn?.trim().toUpperCase() ?? ''
+  const amlParts = lineAmlCandidates(line).filter((mpn) => mpn.trim().toUpperCase() !== currentMpn)
+  const suggestedParts = lineSuggestedReplacements(line).filter(
+    (mpn) => mpn.trim().toUpperCase() !== currentMpn,
+  )
+  const usableMatches = matches.filter((match) => match.mpn.trim().toUpperCase() !== currentMpn)
+  const matchMpns = new Set(usableMatches.map((match) => match.mpn.trim().toUpperCase()))
   const amlOnly = amlParts.filter((mpn) => !matchMpns.has(mpn.toUpperCase()))
   const suggestedOnly = suggestedParts.filter((mpn) => !matchMpns.has(mpn.toUpperCase()))
-  const hasActionable = amlOnly.length > 0 || suggestedOnly.length > 0 || matches.length > 0
+  const hasActionable = amlOnly.length > 0 || suggestedOnly.length > 0 || usableMatches.length > 0
 
   const alternateBlock = (
     <div>
@@ -79,7 +83,7 @@ export default function LineDetail({
       {suggestedOnly.map((mpn) => (
         <AlternateRow key={`sug-${mpn}`} mpn={mpn} note="Suggested replacement" onUse={onUse} />
       ))}
-      {matches.map((match) => {
+      {usableMatches.map((match) => {
         const specs = match.specs
           .map((spec) => spec.value.trim())
           .filter(Boolean)

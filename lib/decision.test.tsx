@@ -228,6 +228,23 @@ describe('LineDetail', () => {
     expect(onUse).toHaveBeenCalledWith('TPS62840DLCT')
   })
 
+  it('hides a suggested replacement that equals the current MPN', () => {
+    render(
+      <LineDetail
+        line={{
+          ...base,
+          mpn: 'FTSSC900PS01',
+          availability_status: 'outofstock',
+          total_avail: 0,
+          risk_level: 'yellow',
+          brief: { alternate: 'FTSSC900PS01' } as AnalyzedLine['brief'],
+        }}
+      />,
+    )
+    expect(screen.queryByText('Suggested replacement')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Use FTSSC900PS01' })).toBeNull()
+  })
+
   it('shows a same-spec card and omits the cost sentence when prices are not comparable', async () => {
     const onUse = vi.fn()
     const user = userEvent.setup()
