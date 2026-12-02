@@ -12,6 +12,7 @@ import { boardToCart, cartLineFrom, type Board, type CartLine, type CatalogPart 
 import { isPendingLine, lifecycleLabel, lineRiskLevel } from '@/lib/risk'
 
 const ALL = 'all'
+const PAGE_SIZE = 25
 
 function usedOn(part: CatalogPart, boardId: string): string {
   if (boardId !== ALL) {
@@ -47,6 +48,7 @@ export default function PartsCatalog({
   const [boardId, setBoardId] = useState<string>(ALL)
   const [builds, setBuilds] = useState('1')
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({})
 
   const buildCount = Math.max(1, Number.parseInt(builds, 10) || 1)
@@ -74,6 +76,18 @@ export default function PartsCatalog({
         .some((field) => field!.toLowerCase().includes(query))
     })
   }, [catalog, boardId, search])
+
+  const queryKey = `${boardId}\0${search}`
+  const [pagedFor, setPagedFor] = useState(queryKey)
+  if (pagedFor !== queryKey) {
+    setPagedFor(queryKey)
+    setPage(0)
+  }
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
+  const current = Math.min(pagedFor === queryKey ? page : 0, pageCount - 1)
+  const start = current * PAGE_SIZE
+  const visible = rows.slice(start, start + PAGE_SIZE)
+  const end = start + visible.length
 
   function addPart(part: CatalogPart) {
     const draft = Number.parseInt(qtyDrafts[part.key] ?? '', 10)
@@ -166,7 +180,7 @@ export default function PartsCatalog({
                     </td>
                   </tr>
                 ))
-              : rows.map((part) => {
+              : visible.map((part) => {
                   const life = isPendingLine(part.line) ? null : lifecycleLabel(part.line.lifecycle_status)
                   const carted = inCart.get(part.key)
                   return (
@@ -225,6 +239,26 @@ export default function PartsCatalog({
       {!loading && rows.length === 0 && catalog.length > 0 ? (
         <div className="flex h-24 items-center justify-center text-[13px] text-mk-ink-subtle">
           No parts match this view.
+        </div>
+      ) : null}
+      {!loading && rows.length > PAGE_SIZE ? (
+        <div className="flex items-center justify-between gap-4 border-t border-mk-line px-4 py-2.5 sm:px-5">
+          <span className="text-[12px] tabular-nums text-mk-ink-subtle">
+            {(start + 1).toLocaleString()}–{end.toLocaleString()} of {rows.length.toLocaleString()}
+          </span>
+          <div className="flex items-center gap-4">
+            <button type="button" onClick={() => setPage(current - 1)} disabled={current === 0} className={appTextBtn}>
+              Previous
+            </button>
+            <button
+              type="button"
+              onClick={() => setPage(current + 1)}
+              disabled={current >= pageCount - 1}
+              className={appTextBtn}
+            >
+              Next
+            </button>
+          </div>
         </div>
       ) : null}
     </div>

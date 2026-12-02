@@ -91,6 +91,43 @@ describe('PartsCatalog', () => {
     expect(screen.getByRole('button', { name: 'Add whole board' })).toBeInTheDocument()
   })
 
+  it('pages a long parts list instead of rendering every row', async () => {
+    const boards: Board[] = [
+      {
+        id: 'long',
+        name: 'Long',
+        lines: Array.from({ length: 30 }, (_, index) =>
+          line({ row_index: index, mpn: `PART${String(index).padStart(2, '0')}`, refdes: `U${index}` }),
+        ),
+      },
+    ]
+    const user = userEvent.setup()
+    render(
+      <PartsCatalog
+        boards={boards}
+        catalog={buildCatalog(boards)}
+        cart={[]}
+        loading={false}
+        error={null}
+        failed={0}
+        onAdd={vi.fn()}
+      />,
+    )
+    expect(screen.getAllByRole('button', { name: 'Add' })).toHaveLength(25)
+    expect(screen.queryByLabelText('Quantity of PART25')).not.toBeInTheDocument()
+    expect(screen.getByText('1–25 of 30')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getAllByRole('button', { name: 'Add' })).toHaveLength(5)
+    expect(screen.getByLabelText('Quantity of PART25')).toBeInTheDocument()
+    expect(screen.getByText('26–30 of 30')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Previous' }))
+    expect(screen.getByLabelText('Quantity of PART00')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Quantity of PART25')).not.toBeInTheDocument()
+  })
+
   it('keeps the Add control in a sticky right column', () => {
     setup()
     const add = screen.getAllByRole('button', { name: 'Add' })[0]
