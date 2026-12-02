@@ -37,8 +37,18 @@ describe('lineNeedsAlternate', () => {
     ).toBe(true)
   })
 
-  it('leaves a clear in-stock Active line alone', () => {
+  it('leaves clear and in-stock long-lead lines alone', () => {
     expect(lineNeedsAlternate(line())).toBe(false)
+    expect(
+      lineNeedsAlternate(
+        line({
+          availability_status: 'InStock',
+          total_avail: 608000,
+          factory_lead_days: 427,
+          risk_level: 'yellow',
+        }),
+      ),
+    ).toBe(false)
   })
 })
 
