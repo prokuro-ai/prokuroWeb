@@ -152,7 +152,7 @@ export function buildLineDecision(line: AnalyzedLine): LineDecision {
   if (['eol', 'discontinued'].includes(line.lifecycle_status.toLowerCase())) {
     drivers.push(`${life} status — plan a last-time buy or redesign before the next build.`)
   } else if (line.lifecycle_status.toLowerCase() === 'nrnd') {
-    drivers.push(`${life} status — prefer an active drop-in before committing volume.`)
+    drivers.push(`${life} status — prefer an active alternate before committing volume.`)
   }
   drivers.push(stockSentence(line))
   const lead = leadSentence(line)
