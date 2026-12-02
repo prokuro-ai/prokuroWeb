@@ -82,9 +82,10 @@ function build() {
     ...process.env,
     STATIC_EXPORT: '1',
     NEXT_PUBLIC_STATIC_EXPORT: '1',
-    // No Amplify fallback: prokuro.ai must not link visitors to *.amplifyapp.com.
-    // Pass NEXT_PUBLIC_APP_ORIGIN=https://app.prokuro.ai to restore product deep-links.
-    NEXT_PUBLIC_APP_ORIGIN: process.env.NEXT_PUBLIC_APP_ORIGIN || '',
+    // Product deep-links (Login / Try Prokuro) on the marketing site.
+    // Override only for local experiments — never publish *.amplifyapp.com here.
+    NEXT_PUBLIC_APP_ORIGIN:
+      process.env.NEXT_PUBLIC_APP_ORIGIN || 'https://app.prokuro.ai',
   }
   const result = spawnSync('npx', ['next', 'build'], {
     cwd: root,
