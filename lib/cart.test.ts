@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addToCart,
   aiSuggestions,
+  attritionExtra,
   boardToCart,
   buildCatalog,
   buildSuggestions,
@@ -192,6 +193,18 @@ describe('isPassive', () => {
   })
 })
 
+describe('attritionExtra', () => {
+  it('ceilings percent of quantity with no piece floor', () => {
+    expect(attritionExtra(2, 10)).toBe(1)
+    expect(attritionExtra(5, 10)).toBe(1)
+    expect(attritionExtra(100, 10)).toBe(10)
+    expect(attritionExtra(100, 5)).toBe(5)
+    expect(attritionExtra(7, 15)).toBe(2)
+    expect(attritionExtra(10, 0)).toBe(0)
+    expect(attritionExtra(10, -5)).toBe(0)
+  })
+})
+
 describe('buildSuggestions', () => {
   const boards = [controller, sensor]
   const catalog = buildCatalog(boards)
@@ -217,18 +230,20 @@ describe('buildSuggestions', () => {
     expect(buildSuggestions(cart, catalog, boards).filter((s) => s.source === 'Board')).toEqual([])
   })
 
-  it('tops up passives by 10% with a 10 piece floor, and stays gone once dismissed', () => {
+  it('tops up passives by 10% with no piece floor, and stays gone once dismissed', () => {
     const cart = boardToCart(controller, 200)
     const spares = buildSuggestions(cart, catalog, boards).find((s) => s.source === 'Attrition rule')!
     expect(spares.add.map((item) => [item.key, item.quantity])).toEqual([
       ['GRM155R61A104KA01D', 60],
       ['RC0402FR-0710KL', 40],
     ])
+    expect(spares.detail).toBe('Adds 10% for pick-and-place loss.')
     const after = buildSuggestions(addToCart(cart, spares.add), catalog, boards, new Set(spares.keys))
     expect(after.find((s) => s.source === 'Attrition rule')).toBeUndefined()
 
+    // 10% of 2 is 0.2 → ceil to 1 (old 10-piece floor made this +10 / 6×)
     const small = buildSuggestions([cartLineFrom({ mpn: 'RC0402FR-0710KL' }, 2)], catalog, boards)
-    expect(small.find((s) => s.source === 'Attrition rule')!.add[0].quantity).toBe(10)
+    expect(small.find((s) => s.source === 'Attrition rule')!.add[0].quantity).toBe(1)
   })
 
   it('turns priced AI picks into suggestions and skips ones already in the cart or dismissed', () => {

@@ -80,15 +80,41 @@ describe('PartsCatalog', () => {
     expect(input.value).toBe('43')
   })
 
-  it('filters to one board from the board menu', async () => {
-    const { user } = setup()
-    expect(screen.getByLabelText('Quantity of BME280')).toBeInTheDocument()
+  it('shows Add all on all boards, and Add whole board on one board', async () => {
+    const { onAdd, user } = setup()
+    expect(screen.getByRole('button', { name: 'Add all' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Add all' }))
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ mpn: 'LM7805CT', quantity: 2 }),
+        expect.objectContaining({ mpn: 'BME280', quantity: 1 }),
+      ]),
+    )
+
     await user.click(screen.getByRole('button', { name: /^Board: All boards/ }))
     await user.click(screen.getByRole('menuitemradio', { name: /Controller/ }))
     expect(screen.queryByLabelText('Quantity of BME280')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Quantity of LM7805CT')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Board: Controller/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add whole board' })).toBeInTheDocument()
+  })
+
+  it('tints rows that are already in the cart', () => {
+    render(
+      <PartsCatalog
+        boards={BOARDS}
+        catalog={buildCatalog(BOARDS)}
+        cart={[{ key: 'LM7805CT', mpn: 'LM7805CT', manufacturer: null, description: null, fit: null, need_by: null, factory_lead_days: null, total_avail: null, quantity: 4 }]}
+        loading={false}
+        error={null}
+        failed={0}
+        onAdd={vi.fn()}
+      />,
+    )
+    const input = screen.getByLabelText('Quantity of LM7805CT')
+    const row = input.closest('tr') as HTMLElement
+    expect(row.className).toMatch(/bg-mk-accent/)
+    expect(within(row).getByText(/4 in cart/)).toBeInTheDocument()
   })
 
   it('pages a long parts list instead of rendering every row', async () => {
