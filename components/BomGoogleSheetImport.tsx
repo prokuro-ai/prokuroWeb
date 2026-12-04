@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import { appPrimaryBtn } from '@/components/app/chrome'
+import { appGhostBtn, appPrimaryBtn } from '@/components/app/chrome'
 import { GOOGLE_UPLOAD_RESUME_KEY } from '@/components/settings/helpers'
 import {
+  getGooglePickerToken,
   getGoogleSheetsStatus,
   GoogleSheetsRevokedError,
   importGoogleSheetTab,
@@ -14,6 +15,7 @@ import {
   type GoogleSheetTab,
   type GoogleSpreadsheet,
 } from '@/lib/api'
+import { getGooglePickerApiKey, openGoogleSpreadsheetPicker } from '@/lib/googlePicker'
 
 export default function BomGoogleSheetImport({
   accountId,
@@ -33,6 +35,7 @@ export default function BomGoogleSheetImport({
   const [tab, setTab] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [picking, setPicking] = useState(false)
 
   const handleConnect = async () => {
     setBusy(true)
@@ -61,16 +64,21 @@ export default function BomGoogleSheetImport({
           setError('Google access was revoked. Reconnect it in Settings.')
         }
         if (!status.connected) return
-        const files = await listGoogleSpreadsheets(accountId)
-        if (!cancelled) setSpreadsheets(files)
+        try {
+          const files = await listGoogleSpreadsheets(accountId)
+          if (!cancelled) setSpreadsheets(files)
+        } catch (err) {
+          if (cancelled) return
+          if (err instanceof GoogleSheetsRevokedError) {
+            setConnected(false)
+            setError('Google access was revoked. Reconnect it in Settings.')
+            return
+          }
+          setError(err instanceof Error ? err.message : 'Could not load recent Google Sheets')
+        }
       })
       .catch((err) => {
         if (cancelled) return
-        if (err instanceof GoogleSheetsRevokedError) {
-          setConnected(false)
-          setError('Google access was revoked. Reconnect it in Settings.')
-          return
-        }
         setConnected(false)
         setError(err instanceof Error ? err.message : 'Could not load Google Sheets')
       })
@@ -93,7 +101,13 @@ export default function BomGoogleSheetImport({
         setTab(next[0]?.title ?? '')
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load tabs')
+        if (cancelled) return
+        if (err instanceof GoogleSheetsRevokedError) {
+          setConnected(false)
+          setError('Google access was revoked. Reconnect it in Settings.')
+          return
+        }
+        setError(err instanceof Error ? err.message : 'Could not load tabs')
       })
     return () => {
       cancelled = true
@@ -104,6 +118,36 @@ export default function BomGoogleSheetImport({
     () => spreadsheets.find((item) => item.id === spreadsheetId) ?? null,
     [spreadsheets, spreadsheetId],
   )
+
+  const handlePickFromDrive = async () => {
+    const apiKey = getGooglePickerApiKey()
+    if (!apiKey) {
+      setError('Google Picker is not configured on this environment.')
+      return
+    }
+    setPicking(true)
+    setError(null)
+    try {
+      const token = await getGooglePickerToken(accountId)
+      const picked = await openGoogleSpreadsheetPicker({
+        accessToken: token.access_token,
+        appId: token.app_id,
+        apiKey,
+      })
+      if (!picked) return
+      setSpreadsheets((prev) => [picked, ...prev.filter((item) => item.id !== picked.id)])
+      setSpreadsheetId(picked.id)
+    } catch (err) {
+      if (err instanceof GoogleSheetsRevokedError) {
+        setConnected(false)
+        setError('Google access was revoked. Reconnect it in Settings.')
+        return
+      }
+      setError(err instanceof Error ? err.message : 'Could not open Google Drive picker')
+    } finally {
+      setPicking(false)
+    }
+  }
 
   const handleImport = async () => {
     if (!spreadsheetId || !tab) return
@@ -117,6 +161,11 @@ export default function BomGoogleSheetImport({
       })
       onFile(new File([imported.csv], imported.filename, { type: 'text/csv' }))
     } catch (err) {
+      if (err instanceof GoogleSheetsRevokedError) {
+        setConnected(false)
+        setError('Google access was revoked. Reconnect it in Settings.')
+        return
+      }
       setError(err instanceof Error ? err.message : 'Could not import that sheet')
     } finally {
       setBusy(false)
@@ -162,29 +211,46 @@ export default function BomGoogleSheetImport({
     <div className="space-y-4">
       {error ? <p className="text-[13px] text-mk-red">{error}</p> : null}
 
-      {spreadsheets.length === 0 ? (
-        <p className="text-[13px] text-mk-ink-muted">No spreadsheets in that Google account.</p>
-      ) : (
-        <ul className="max-h-52 divide-y divide-mk-line overflow-y-auto rounded-[8px] bg-mk-raised">
-          {spreadsheets.map((item) => {
-            const on = item.id === spreadsheetId
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  disabled={disabled || busy}
-                  onClick={() => setSpreadsheetId(item.id)}
-                  className={`flex w-full items-center px-4 py-3 text-left text-[13px] transition-colors disabled:opacity-50 ${
-                    on ? 'bg-mk-canvas font-medium text-mk-ink' : 'text-mk-ink hover:bg-mk-canvas/70'
-                  }`}
-                >
-                  <span className="truncate">{item.name || 'Untitled spreadsheet'}</span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className={spreadsheetId ? appGhostBtn : appPrimaryBtn}
+          disabled={disabled || busy || picking}
+          onClick={() => void handlePickFromDrive()}
+        >
+          {picking ? 'Opening Drive…' : 'Choose from Google Drive'}
+        </button>
+        {spreadsheets.length === 0 ? (
+          <p className="text-[12px] text-mk-ink-muted">
+            Pick a spreadsheet from Google Drive to import a tab as a BOM.
+          </p>
+        ) : null}
+      </div>
+
+      {spreadsheets.length > 0 ? (
+        <div>
+          <p className="mb-2 text-[12px] font-medium text-mk-ink-subtle">Recent sheets</p>
+          <ul className="max-h-52 divide-y divide-mk-line overflow-y-auto rounded-[8px] bg-mk-raised">
+            {spreadsheets.map((item) => {
+              const on = item.id === spreadsheetId
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    disabled={disabled || busy || picking}
+                    onClick={() => setSpreadsheetId(item.id)}
+                    className={`flex w-full items-center px-4 py-3 text-left text-[13px] transition-colors disabled:opacity-50 ${
+                      on ? 'bg-mk-canvas font-medium text-mk-ink' : 'text-mk-ink hover:bg-mk-canvas/70'
+                    }`}
+                  >
+                    <span className="truncate">{item.name || 'Untitled spreadsheet'}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ) : null}
 
       {spreadsheetId ? (
         <div>
@@ -199,7 +265,7 @@ export default function BomGoogleSheetImport({
                   <button
                     key={`${item.sheet_id}-${item.title}`}
                     type="button"
-                    disabled={disabled || busy}
+                    disabled={disabled || busy || picking}
                     onClick={() => setTab(item.title)}
                     className={`rounded-[8px] px-3 py-1.5 text-[13px] transition-colors disabled:opacity-50 ${
                       on ? 'bg-mk-ink text-mk-canvas' : 'bg-mk-raised text-mk-ink hover:bg-mk-raised-2'
@@ -217,7 +283,7 @@ export default function BomGoogleSheetImport({
       <button
         type="button"
         className={appPrimaryBtn}
-        disabled={disabled || busy || !spreadsheetId || !tab}
+        disabled={disabled || busy || picking || !spreadsheetId || !tab}
         onClick={() => void handleImport()}
       >
         {busy ? 'Adding…' : 'Add this sheet'}

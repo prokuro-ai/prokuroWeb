@@ -708,6 +708,12 @@ export type GoogleSheetTab = {
   index: number
 }
 
+export type GooglePickerToken = {
+  access_token: string
+  expires_in: number
+  app_id: string
+}
+
 export async function getGoogleSheetsStatus(accountId: string): Promise<GoogleSheetsStatus> {
   const res = await fetch(googlePath(accountId), { headers: await authHeaders() })
   const body: unknown = await readJsonBody(res)
@@ -732,6 +738,25 @@ export async function disconnectGoogleSheets(accountId: string): Promise<void> {
   if (!res.ok && res.status !== 204) {
     const body: unknown = await readJsonBody(res)
     throw new Error(await readErrorMessage(res, body))
+  }
+}
+
+export async function getGooglePickerToken(accountId: string): Promise<GooglePickerToken> {
+  const res = await fetch(googlePath(accountId, '/picker-token'), {
+    method: 'POST',
+    headers: await authHeaders(),
+  })
+  const body: unknown = await readJsonBody(res)
+  if (res.status === 409) throw new GoogleSheetsRevokedError()
+  if (!res.ok) throw new Error(await readErrorMessage(res, body))
+  const payload = body as Partial<GooglePickerToken>
+  if (!payload.access_token || !payload.app_id) {
+    throw new Error('Could not start Google Picker')
+  }
+  return {
+    access_token: payload.access_token,
+    expires_in: typeof payload.expires_in === 'number' ? payload.expires_in : 3600,
+    app_id: payload.app_id,
   }
 }
 
