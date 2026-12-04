@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addToCart,
   aiSuggestions,
+  attritionExtra,
   boardToCart,
   buildCatalog,
   buildSuggestions,
@@ -189,6 +190,18 @@ describe('isPassive', () => {
     expect(isPassive(line({ refdes: 'FB3' }))).toBe(true)
     expect(isPassive(line({ refdes: 'U1' }))).toBe(false)
     expect(isPassive(line({ refdes: null, category: 'Ceramic Capacitors' }))).toBe(true)
+  })
+})
+
+describe('attritionExtra', () => {
+  it('ceilings percent of quantity with no piece floor', () => {
+    expect(attritionExtra(2, 10)).toBe(1)
+    expect(attritionExtra(5, 10)).toBe(1)
+    expect(attritionExtra(100, 10)).toBe(10)
+    expect(attritionExtra(100, 5)).toBe(5)
+    expect(attritionExtra(7, 15)).toBe(2)
+    expect(attritionExtra(10, 0)).toBe(0)
+    expect(attritionExtra(10, -5)).toBe(0)
   })
 })
 

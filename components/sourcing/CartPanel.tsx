@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { Sparkles, X } from 'lucide-react'
 import QtyInput from '@/components/app/QtyInput'
 import { appField, appPrimaryBtn, appSheet, appTextBtn } from '@/components/app/chrome'
-import type { CartLine, Suggestion } from '@/lib/cart'
+import { attritionExtra, type CartLine, type Suggestion } from '@/lib/cart'
 import { MAX_RUN_LINES, type CartPlanLine, type Tone } from '@/lib/sourcingPlan'
 import { buyerMessage, money, statusLabel } from '@/lib/purchaseDisplay'
 import { cartScheduleCallouts } from '@/lib/scheduleCallouts'
@@ -33,6 +33,39 @@ function CartQty({ line, onQuantity }: { line: CartLine; onQuantity: (key: strin
       }}
       onBlur={() => setDraft(null)}
     />
+  )
+}
+
+function LineAttrition({
+  line,
+  onQuantity,
+}: {
+  line: CartLine
+  onQuantity: (key: string, quantity: number) => void
+}) {
+  const [pct, setPct] = useState('10')
+  const rate = Number.parseFloat(pct)
+  const extra = attritionExtra(line.quantity, Number.isFinite(rate) ? rate : 0)
+  return (
+    <label className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-mk-ink-subtle">
+      <span className="shrink-0">Attrition %</span>
+      <input
+        type="text"
+        inputMode="decimal"
+        aria-label={`Attrition percent for ${line.mpn}`}
+        value={pct}
+        onChange={(event) => setPct(event.target.value.replace(/[^\d.]/g, ''))}
+        className={`${appField} h-7 w-14 px-2 text-[12px] tabular-nums`}
+      />
+      <button
+        type="button"
+        disabled={extra < 1}
+        onClick={() => onQuantity(line.key, line.quantity + extra)}
+        className={appTextBtn}
+      >
+        {extra >= 1 ? `Add ${extra.toLocaleString()} spares` : 'Add spares'}
+      </button>
+    </label>
   )
 }
 
@@ -214,6 +247,7 @@ export default function CartPanel({
                           className={`${appField} h-7 w-36 px-2 text-[12px]`}
                         />
                       </label>
+                      <LineAttrition line={line} onQuantity={onQuantity} />
                       {supplierUrl ? (
                         <a
                           href={supplierUrl}

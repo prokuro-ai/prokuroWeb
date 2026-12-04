@@ -54,6 +54,13 @@ export const CART_STORAGE_KEY = 'prokuro:buy-cart:v1'
 export const DISMISSED_STORAGE_KEY = 'prokuro:buy-cart-dismissed:v1'
 export const ATTRITION_RATE = 0.1
 
+/** Extra pieces for a given attrition percent (e.g. 10 → 10%). */
+export function attritionExtra(quantity: number, ratePercent: number): number {
+  if (!Number.isFinite(quantity) || quantity < 1) return 0
+  if (!Number.isFinite(ratePercent) || ratePercent <= 0) return 0
+  return Math.ceil(quantity * (ratePercent / 100))
+}
+
 export function partKey(mpn: string): string {
   return mpn.trim().toUpperCase()
 }
@@ -391,7 +398,7 @@ export function buildSuggestions(
       const part = byKey.get(item.key)
       if (!part || !isPassive(part.line) || isPendingLine(part.line)) return null
       if (dismissed.has(`attrition:${item.key}`)) return null
-      const extra = Math.ceil(item.quantity * ATTRITION_RATE)
+      const extra = attritionExtra(item.quantity, ATTRITION_RATE * 100)
       if (extra < 1) return null
       return { ...item, quantity: extra }
     })
