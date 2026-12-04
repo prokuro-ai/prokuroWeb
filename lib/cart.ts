@@ -424,7 +424,12 @@ export function buildSuggestions(
     const builds = Math.max(
       1,
       Math.round(
-        Math.min(...started.map((line) => cart.find((item) => item.key === line.key)!.quantity / line.quantity)),
+        Math.min(
+          ...started.map((line) => {
+            const item = cart.find((entry) => entry.key === line.key)!
+            return (item.base_quantity ?? item.quantity) / line.quantity
+          }),
+        ),
       ),
     )
     const missing = lines

@@ -142,10 +142,10 @@ export default function PartsCatalog({
 
   return (
     <div className={appSheet}>
-      <div className="flex flex-col gap-3 border-b border-mk-line px-4 py-3 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 border-b border-mk-line px-4 py-3 sm:px-5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
           <BoardPicker value={boardId} options={boardOptions} onChange={setBoardId} />
-          <div className="relative w-full sm:max-w-xs">
+          <div className="relative w-full min-w-[10rem] sm:max-w-xs">
             <Search
               className="absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-mk-ink-subtle"
               aria-hidden
@@ -160,8 +160,8 @@ export default function PartsCatalog({
           </div>
         </div>
         {!loading && boards.length > 0 ? (
-          <div className="flex items-center gap-2">
-            <span className="flex items-center gap-2 text-[13px] text-mk-ink-muted">
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="flex shrink-0 items-center gap-2 text-[13px] text-mk-ink-muted">
               Builds
               <QtyInput label="Builds" value={builds} onChange={setBuilds} />
             </span>
@@ -174,7 +174,7 @@ export default function PartsCatalog({
                 }
                 onAdd(boards.reduce((lines, next) => addToCart(lines, boardToCart(next, buildCount)), [] as CartLine[]))
               }}
-              className={appPrimaryBtn}
+              className={`${appPrimaryBtn} shrink-0 whitespace-nowrap`}
             >
               {board ? 'Add whole board' : 'Add all'}
             </button>
@@ -190,7 +190,7 @@ export default function PartsCatalog({
       ) : null}
 
       <div ref={listRef} className="overflow-x-auto">
-        <table className="w-full min-w-[680px] table-fixed border-collapse text-left text-[13px]">
+        <table className="w-full min-w-[700px] table-fixed border-collapse text-left text-[13px]">
           <thead>
             <tr className="border-b border-mk-line">
               <th scope="col" className={`${appColHead} px-4 py-2.5`}>Part</th>
@@ -199,7 +199,7 @@ export default function PartsCatalog({
               <th scope="col" className={`${appColHead} w-[8.5rem] px-3 py-2.5`}>Risk</th>
               <th
                 scope="col"
-                className={`${appColHead} sticky right-0 z-10 w-[11.5rem] bg-mk-canvas px-4 py-2.5 text-right shadow-[-8px_0_8px_-8px_rgba(15,27,45,0.12)]`}
+                className={`${appColHead} sticky right-0 z-10 w-[13rem] bg-mk-canvas px-3 py-2.5 text-right shadow-[-8px_0_8px_-8px_rgba(15,27,45,0.12)]`}
               >
                 <span className="sr-only">Add to cart</span>
               </th>
@@ -258,15 +258,19 @@ export default function PartsCatalog({
                         ) : null}
                       </td>
                       <td
-                        className={`sticky right-0 z-10 px-4 py-2 shadow-[-8px_0_8px_-8px_rgba(15,27,45,0.12)] ${stickyBg}`}
+                        className={`sticky right-0 z-10 px-3 py-2 shadow-[-8px_0_8px_-8px_rgba(15,27,45,0.12)] ${stickyBg}`}
                       >
-                        <div className="flex items-center justify-end gap-3">
+                        <div className="flex items-center justify-end gap-2">
                           <QtyInput
                             label={`Quantity of ${part.mpn}`}
                             value={qtyDrafts[part.key] ?? String(defaultQty(part, boardId, buildCount))}
                             onChange={(value) => setQtyDrafts((current) => ({ ...current, [part.key]: value }))}
                           />
-                          <button type="button" onClick={() => addPart(part)} className={appGhostBtn}>
+                          <button
+                            type="button"
+                            onClick={() => addPart(part)}
+                            className={`${appGhostBtn} min-h-8 shrink-0 px-3 py-1.5`}
+                          >
                             Add
                           </button>
                         </div>

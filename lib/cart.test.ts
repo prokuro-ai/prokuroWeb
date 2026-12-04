@@ -277,6 +277,16 @@ describe('buildSuggestions', () => {
     ])
   })
 
+  it('sizes board suggestions from base quantity rather than attrition-padded quantity', () => {
+    const cart = setCartAttrition([cartLineFrom({ mpn: 'LM7805CT' }, 100)], 'LM7805CT', 10)
+    const board = buildSuggestions(cart, catalog, boards).find((s) => s.source === 'Board')!
+    expect(board.detail).toBe('Sized for 100 builds, matching what you already added.')
+    expect(board.add.map((item) => [item.key, item.quantity])).toEqual([
+      ['GRM155R61A104KA01D', 300],
+      ['RC0402FR-0710KL', 200],
+    ])
+  })
+
   it('does not treat a part shared across boards as starting the other board', () => {
     const cart = boardToCart(controller, 250)
     expect(buildSuggestions(cart, catalog, boards).filter((s) => s.source === 'Board')).toEqual([])
