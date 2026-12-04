@@ -1,8 +1,9 @@
+import { useState } from 'react'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import CartPanel from '@/components/sourcing/CartPanel'
-import type { CartLine } from '@/lib/cart'
+import { setCartAttrition, setCartQuantity, type CartLine } from '@/lib/cart'
 
 const LINE: CartLine = {
   key: 'RC0402FR-0710KL',
@@ -16,17 +17,19 @@ const LINE: CartLine = {
   quantity: 100,
 }
 
-function renderCart(onQuantity = vi.fn()) {
-  render(
+function CartHarness({ initial = [LINE] }: { initial?: CartLine[] }) {
+  const [cart, setCart] = useState<CartLine[]>(initial)
+  return (
     <CartPanel
-      cart={[LINE]}
+      cart={cart}
       quote={null}
       quoteStale={false}
       busy={null}
       error={null}
       canWrite
       writeBlockedNote={null}
-      onQuantity={onQuantity}
+      onQuantity={(key, quantity) => setCart((current) => setCartQuantity(current, key, quantity))}
+      onAttrition={(key, rate) => setCart((current) => setCartAttrition(current, key, rate))}
       onFit={vi.fn()}
       onNeedBy={vi.fn()}
       onRemove={vi.fn()}
@@ -44,16 +47,15 @@ function renderCart(onQuantity = vi.fn()) {
       onAskAi={vi.fn()}
       aiBusy={false}
       aiNote={null}
-    />,
+    />
   )
-  return onQuantity
 }
 
 afterEach(() => cleanup())
 
 describe('CartPanel attrition', () => {
-  it('adds per-line spares from the attrition percent', async () => {
-    const onQuantity = renderCart()
+  it('applies per-line spares without compounding, updates percent, and can remove spares', async () => {
+    render(<CartHarness />)
     const user = userEvent.setup()
     expect(screen.getByRole('button', { name: 'Add 10 spares' })).toBeInTheDocument()
 
@@ -63,6 +65,28 @@ describe('CartPanel attrition', () => {
     expect(screen.getByRole('button', { name: 'Add 5 spares' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Add 5 spares' }))
-    expect(onQuantity).toHaveBeenCalledWith('RC0402FR-0710KL', 105)
+    expect(screen.getByLabelText('Quantity of RC0402FR-0710KL')).toHaveValue('105')
+    const applied = screen.getByRole('button', { name: 'Applied (+5)' })
+    expect(applied).toBeDisabled()
+
+    // Changing percent recalculates from base 100 (115, not 121).
+    await user.clear(pct)
+    await user.type(pct, '15')
+    await user.click(screen.getByRole('button', { name: 'Set +15 spares' }))
+    expect(screen.getByLabelText('Quantity of RC0402FR-0710KL')).toHaveValue('115')
+    expect(screen.getByRole('button', { name: 'Applied (+15)' })).toBeDisabled()
+
+    // Setting 0% removes spares and restores base 100.
+    await user.clear(pct)
+    await user.type(pct, '0')
+    await user.click(screen.getByRole('button', { name: 'Remove spares' }))
+    expect(screen.getByLabelText('Quantity of RC0402FR-0710KL')).toHaveValue('100')
+    expect(screen.getByRole('button', { name: 'Add spares' })).toBeDisabled()
+  })
+
+  it('restores persisted attrition percent as already applied on mount', () => {
+    render(<CartHarness initial={[{ ...LINE, base_quantity: 100, attrition_pct: 12, quantity: 112 }]} />)
+    expect(screen.getByLabelText('Attrition percent for RC0402FR-0710KL')).toHaveValue('12')
+    expect(screen.getByRole('button', { name: 'Applied (+12)' })).toBeDisabled()
   })
 })

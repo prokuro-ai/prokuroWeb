@@ -246,7 +246,9 @@ describe('SourcingPage sourcing plan', () => {
       reader.readAsText(blobs[0])
     })
     expect(text).toContain('Part number,Manufacturer')
+    expect(text).toContain(',Supplier link\r\n')
     expect(text).toContain('A1,Acme,Regulator,10,25')
+    expect(text).toContain('https://www.digikey.com/en/products/result?keywords=A1')
     click.mockRestore()
   })
 
@@ -283,6 +285,31 @@ describe('SourcingPage cart', () => {
     await user.clear(input)
     await user.tab()
     expect(quantityOf('A1')).toBe(13)
+  })
+
+  it('persists per-line attrition across reload without compounding and clears on manual quantity edit', async () => {
+    seedCart()
+    const user = userEvent.setup()
+    const { unmount } = render(<SourcingPage />)
+
+    const pctInput = await screen.findByLabelText('Attrition percent for A1')
+    const lineItem = pctInput.closest('li') as HTMLElement
+    await user.click(within(lineItem).getByRole('button', { name: 'Add 1 spares' }))
+    expect(quantityOf('A1')).toBe(11)
+    expect(within(lineItem).getByRole('button', { name: 'Applied (+1)' })).toBeDisabled()
+
+    unmount()
+    render(<SourcingPage />)
+    const reloadedPct = await screen.findByLabelText('Attrition percent for A1')
+    const reloadedItem = reloadedPct.closest('li') as HTMLElement
+    expect(screen.getByLabelText('Quantity of A1')).toHaveValue('11')
+    expect(reloadedPct).toHaveValue('10')
+    expect(within(reloadedItem).getByRole('button', { name: 'Applied (+1)' })).toBeDisabled()
+
+    const qtyInput = screen.getByLabelText('Quantity of A1')
+    await user.clear(qtyInput)
+    await user.type(qtyInput, '20')
+    expect(within(reloadedItem).getByRole('button', { name: 'Add 2 spares' })).toBeEnabled()
   })
 })
 

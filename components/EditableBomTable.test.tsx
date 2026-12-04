@@ -89,6 +89,12 @@ describe('EditableBomTable save failure handling', () => {
     cleanup()
   })
 
+  it('labels part number and part name / description columns clearly', () => {
+    renderTable()
+    expect(screen.getByRole('columnheader', { name: 'Part number' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Part name / Description' })).toBeInTheDocument()
+  })
+
   it('keeps the typed draft when save fails (does not revert to original)', async () => {
     const user = userEvent.setup()
     vi.mocked(patchBomLine).mockRejectedValue(new BomServerError())

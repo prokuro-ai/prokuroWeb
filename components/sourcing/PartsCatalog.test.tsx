@@ -113,7 +113,9 @@ describe('PartsCatalog', () => {
     )
     const input = screen.getByLabelText('Quantity of LM7805CT')
     const row = input.closest('tr') as HTMLElement
-    expect(row.className).toMatch(/bg-mk-accent/)
+    expect(row.className).toMatch(/bg-mk-accent\/\[0\.14\]/)
+    expect(row.querySelector('td')?.className).toMatch(/shadow-\[inset_3px_0_0_0_var\(--mk-accent\)\]/)
+    expect(input.closest('td')?.className).toMatch(/color-mix/)
     expect(within(row).getByText(/4 in cart/)).toBeInTheDocument()
   })
 

@@ -304,6 +304,15 @@ describe('applyPlan', () => {
     const result = applyPlan(cart(['A1', 10], ['NEW', 2]), sourced, new Set())
     expect(result.cart.find((line) => line.key === 'NEW')?.quantity).toBe(2)
   })
+
+  it('clears per-line attrition metadata when the plan raises quantity', () => {
+    const sourced = plan([planLine({ mpn: 'A1', requested: 110, buy: buy({ mpn: 'A1', quantity: 250 }) })])
+    const withAttrition = [cartLineFrom({ mpn: 'A1', base_quantity: 100, attrition_pct: 10 }, 110)]
+    const result = applyPlan(withAttrition, sourced, new Set())
+    expect(result.cart[0].quantity).toBe(250)
+    expect(result.cart[0].base_quantity).toBeUndefined()
+    expect(result.cart[0].attrition_pct).toBeUndefined()
+  })
 })
 
 describe('swappedInCart and pendingChanges', () => {
@@ -511,10 +520,13 @@ describe('planCsv', () => {
     )
     const rows = csv.split('\r\n')
     expect(rows[0]).toBe(
-      'Part number,Manufacturer,Description,Needed,Buy,Packaging,Unit price,Line total,Currency,Status,Notes',
+      'Part number,Manufacturer,Description,Needed,Buy,Packaging,Unit price,Line total,Currency,Status,Notes,Supplier link',
     )
-    expect(rows[1]).toBe(`"'=HYPERLINK(""http://evil"")",'+cmd,"Cap, 10uF\n""X7R""",10,10,,0.50000,5.00,USD,Ready,`)
+    expect(rows[1]).toBe(
+      `"'=HYPERLINK(""http://evil"")",'+cmd,"Cap, 10uF\n""X7R""",10,10,,0.50000,5.00,USD,Ready,,https://www.digikey.com/en/products/result?keywords=%3DHYPERLINK(%22http%3A%2F%2Fevil%22)`,
+    )
     expect(rows[2].startsWith(`'-1,'@SUM(A1),`)).toBe(true)
+    expect(rows[2].endsWith(',https://www.digikey.com/en/products/result?keywords=-1')).toBe(true)
     expect(rows).toHaveLength(3)
   })
 
@@ -527,8 +539,11 @@ describe('planCsv', () => {
       new Set(['B2']),
     )
     const [, swapped, missing] = csv.split('\r\n')
-    expect(swapped).toBe('B2-ALT,,,10,10,,0.40000,4.00,USD,Ready (swap),Swapped in for B2')
+    expect(swapped).toBe(
+      'B2-ALT,,,10,10,,0.40000,4.00,USD,Ready (swap),Swapped in for B2,https://www.digikey.com/en/products/result?keywords=B2-ALT',
+    )
     expect(missing.startsWith('N1,,,10,,,,,,Not found,"No source lists')).toBe(true)
+    expect(missing.endsWith(',https://www.digikey.com/en/products/result?keywords=N1')).toBe(true)
   })
 })
 

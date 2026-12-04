@@ -341,7 +341,7 @@ export default function EditableBomTable({
         <table className="w-full min-w-[880px] border-collapse text-left text-[13px]">
           <thead>
             <tr className="border-y border-mk-line">
-              {['Part', 'Manufacturer', 'Qty', 'Ref', 'Description', 'Lifecycle', 'Stock', 'Risk', ''].map(
+              {['Part number', 'Manufacturer', 'Qty', 'Ref', 'Part name / Description', 'Lifecycle', 'Stock', 'Risk', ''].map(
                 (header) => (
                   <th
                     key={header || 'actions'}

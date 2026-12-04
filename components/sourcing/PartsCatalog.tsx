@@ -218,17 +218,17 @@ export default function PartsCatalog({
                   const life = isPendingLine(part.line) ? null : lifecycleLabel(part.line.lifecycle_status)
                   const carted = inCart.get(part.key)
                   const rowBg = carted
-                    ? 'bg-mk-accent/[0.08] hover:bg-mk-accent/[0.12]'
+                    ? 'bg-mk-accent/[0.14] hover:bg-mk-accent/[0.18]'
                     : 'hover:bg-mk-raised/70'
                   const stickyBg = carted
-                    ? 'bg-mk-accent/[0.08] group-hover:bg-mk-accent/[0.12]'
+                    ? 'bg-[color-mix(in_srgb,var(--mk-accent)_14%,var(--mk-canvas))] group-hover:bg-[color-mix(in_srgb,var(--mk-accent)_18%,var(--mk-canvas))]'
                     : 'bg-mk-canvas group-hover:bg-mk-raised/70'
                   return (
                     <tr
                       key={part.key}
                       className={`group border-b border-mk-line last:border-b-0 ${rowBg}`}
                     >
-                      <td className="px-4 py-2.5">
+                      <td className={`px-4 py-2.5 ${carted ? 'shadow-[inset_3px_0_0_0_var(--mk-accent)]' : ''}`}>
                         <span className="mk-data block truncate text-mk-ink" title={part.mpn}>
                           {part.mpn}
                         </span>
