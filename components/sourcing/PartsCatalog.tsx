@@ -11,7 +11,6 @@ import { lineStatusLabel, riskTone, stockHot, stockLabel } from '@/lib/bomLineDi
 import { addToCart, boardToCart, cartLineFrom, type Board, type CartLine, type CatalogPart } from '@/lib/cart'
 import { isPendingLine, lifecycleLabel, lineRiskLevel } from '@/lib/risk'
 
-const ALL = 'all'
 const PAGE_SIZE = 25
 
 const pageFocus =
@@ -31,17 +30,18 @@ function pageItems(current: number, count: number): Array<number | 'gap'> {
   return items
 }
 
-function usedOn(part: CatalogPart, boardId: string): string {
-  if (boardId !== ALL) {
-    const qty = part.uses.filter((use) => use.bomId === boardId).reduce((sum, use) => sum + use.quantity, 0)
+function usedOn(part: CatalogPart, selected: ReadonlySet<string>): string {
+  const uses = selected.size === 0 ? part.uses : part.uses.filter((use) => selected.has(use.bomId))
+  if (selected.size === 1) {
+    const qty = uses.reduce((sum, use) => sum + use.quantity, 0)
     return `${qty.toLocaleString()} per board`
   }
-  const names = [...new Set(part.uses.map((use) => use.bomName))]
+  const names = [...new Set(uses.map((use) => use.bomName))]
   return names.length === 1 ? names[0] : `${names.length} boards`
 }
 
-function defaultQty(part: CatalogPart, boardId: string, builds: number): number {
-  const uses = boardId === ALL ? part.uses : part.uses.filter((use) => use.bomId === boardId)
+function defaultQty(part: CatalogPart, selected: ReadonlySet<string>, builds: number): number {
+  const uses = selected.size === 0 ? part.uses : part.uses.filter((use) => selected.has(use.bomId))
   return Math.max(1, uses.reduce((sum, use) => sum + use.quantity, 0) * builds)
 }
 
@@ -62,7 +62,7 @@ export default function PartsCatalog({
   failed: number
   onAdd: (lines: CartLine[]) => void
 }) {
-  const [boardId, setBoardId] = useState<string>(ALL)
+  const [selectedBoardIds, setSelectedBoardIds] = useState<string[]>([])
   const [builds, setBuilds] = useState('1')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
@@ -71,31 +71,45 @@ export default function PartsCatalog({
 
   const buildCount = Math.max(1, Number.parseInt(builds, 10) || 1)
   const inCart = useMemo(() => new Map(cart.map((line) => [line.key, line.quantity])), [cart])
-  const board = boards.find((candidate) => candidate.id === boardId) ?? null
-  const boardOptions = useMemo<BoardOption[]>(() => {
-    const parts = (count: number) => `${count.toLocaleString()} ${count === 1 ? 'part' : 'parts'}`
-    return [
-      { value: ALL, label: 'All boards', detail: parts(catalog.length) },
-      ...boards.map((option) => ({
-        value: option.id,
-        label: option.name,
-        detail: parts(catalog.filter((part) => part.uses.some((use) => use.bomId === option.id)).length),
-      })),
-    ]
-  }, [boards, catalog])
+  const validBoardIds = useMemo(() => new Set(boards.map((candidate) => candidate.id)), [boards])
+  const activeSelectedIds = useMemo(
+    () => selectedBoardIds.filter((id) => validBoardIds.has(id)),
+    [selectedBoardIds, validBoardIds],
+  )
+  const selectedIdSet = useMemo(() => new Set(activeSelectedIds), [activeSelectedIds])
+  const activeBoards = useMemo(
+    () => (selectedIdSet.size === 0 ? boards : boards.filter((candidate) => selectedIdSet.has(candidate.id))),
+    [boards, selectedIdSet],
+  )
+  const partCountLabel = (count: number) => `${count.toLocaleString()} ${count === 1 ? 'part' : 'parts'}`
+  const boardOptions = useMemo<BoardOption[]>(
+    () =>
+      boards.map((option) => {
+        const count = catalog.filter((part) => part.uses.some((use) => use.bomId === option.id)).length
+        return { value: option.id, label: option.name, detail: partCountLabel(count) }
+      }),
+    [boards, catalog],
+  )
+  const selectedPartCount = useMemo(
+    () =>
+      selectedIdSet.size === 0
+        ? catalog.length
+        : catalog.filter((part) => part.uses.some((use) => selectedIdSet.has(use.bomId))).length,
+    [catalog, selectedIdSet],
+  )
 
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase()
     return catalog.filter((part) => {
-      if (boardId !== ALL && !part.uses.some((use) => use.bomId === boardId)) return false
+      if (selectedIdSet.size > 0 && !part.uses.some((use) => selectedIdSet.has(use.bomId))) return false
       if (!query) return true
       return [part.mpn, part.manufacturer, part.description]
         .filter(Boolean)
         .some((field) => field!.toLowerCase().includes(query))
     })
-  }, [catalog, boardId, search])
+  }, [catalog, selectedIdSet, search])
 
-  const queryKey = `${boardId}\0${search}`
+  const queryKey = `${[...selectedIdSet].sort().join(',')}\0${search}`
   const [pagedFor, setPagedFor] = useState(queryKey)
   if (pagedFor !== queryKey) {
     setPagedFor(queryKey)
@@ -115,7 +129,7 @@ export default function PartsCatalog({
 
   function addPart(part: CatalogPart) {
     const draft = Number.parseInt(qtyDrafts[part.key] ?? '', 10)
-    const quantity = Number.isFinite(draft) && draft > 0 ? draft : defaultQty(part, boardId, buildCount)
+    const quantity = Number.isFinite(draft) && draft > 0 ? draft : defaultQty(part, selectedIdSet, buildCount)
     onAdd([cartLineFrom(part, quantity)])
     setQtyDrafts((current) => {
       const next = { ...current }
@@ -123,6 +137,13 @@ export default function PartsCatalog({
       return next
     })
   }
+
+  const addButtonLabel =
+    selectedIdSet.size === 0
+      ? 'Add all'
+      : selectedIdSet.size === 1
+        ? 'Add whole board'
+        : `Add ${activeBoards.length} boards`
 
   if (!loading && !error && boards.length === 0) {
     return (
@@ -144,7 +165,13 @@ export default function PartsCatalog({
     <div className={appSheet}>
       <div className="flex flex-col gap-3 border-b border-mk-line px-4 py-3 sm:px-5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
         <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-          <BoardPicker value={boardId} options={boardOptions} onChange={setBoardId} />
+          <BoardPicker
+            selected={activeSelectedIds}
+            options={boardOptions}
+            allDetail={partCountLabel(catalog.length)}
+            selectedDetail={partCountLabel(selectedPartCount)}
+            onChange={setSelectedBoardIds}
+          />
           <div className="relative w-full min-w-[10rem] sm:max-w-xs">
             <Search
               className="absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-mk-ink-subtle"
@@ -168,15 +195,11 @@ export default function PartsCatalog({
             <button
               type="button"
               onClick={() => {
-                if (board) {
-                  onAdd(boardToCart(board, buildCount))
-                  return
-                }
-                onAdd(boards.reduce((lines, next) => addToCart(lines, boardToCart(next, buildCount)), [] as CartLine[]))
+                onAdd(activeBoards.reduce((lines, next) => addToCart(lines, boardToCart(next, buildCount)), [] as CartLine[]))
               }}
               className={`${appPrimaryBtn} shrink-0 whitespace-nowrap`}
             >
-              {board ? 'Add whole board' : 'Add all'}
+              {addButtonLabel}
             </button>
           </div>
         ) : null}
@@ -241,7 +264,7 @@ export default function PartsCatalog({
                           {[part.manufacturer, part.description].filter(Boolean).join(' · ') || '—'}
                         </span>
                       </td>
-                      <td className="truncate px-3 py-2.5 text-mk-ink-muted">{usedOn(part, boardId)}</td>
+                      <td className="truncate px-3 py-2.5 text-mk-ink-muted">{usedOn(part, selectedIdSet)}</td>
                       <td
                         className={`whitespace-nowrap px-3 py-2.5 text-right tabular-nums ${
                           stockHot(part.line) ? 'text-mk-red' : 'text-mk-ink-muted'
@@ -263,7 +286,7 @@ export default function PartsCatalog({
                         <div className="flex items-center justify-end gap-2">
                           <QtyInput
                             label={`Quantity of ${part.mpn}`}
-                            value={qtyDrafts[part.key] ?? String(defaultQty(part, boardId, buildCount))}
+                            value={qtyDrafts[part.key] ?? String(defaultQty(part, selectedIdSet, buildCount))}
                             onChange={(value) => setQtyDrafts((current) => ({ ...current, [part.key]: value }))}
                           />
                           <button

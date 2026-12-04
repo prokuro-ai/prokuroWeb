@@ -92,12 +92,73 @@ describe('PartsCatalog', () => {
     )
 
     await user.click(screen.getByRole('button', { name: /^Board: All boards/ }))
-    await user.click(screen.getByRole('menuitemradio', { name: /Controller/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Controller/ }))
     expect(screen.queryByLabelText('Quantity of BME280')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Quantity of LM7805CT')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
     expect(screen.getByRole('button', { name: /^Board: Controller/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add whole board' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add whole board' }).className).toMatch(/whitespace-nowrap/)
+  })
+
+  it('supports selecting multiple boards, summing shared part quantities, adding selected boards, and resetting to All boards', async () => {
+    const threeBoards: Board[] = [
+      ...BOARDS,
+      {
+        id: 'b3',
+        name: 'Power',
+        lines: [
+          line({ row_index: 0, mpn: 'GRM155R61A104KA01D', refdes: 'C9', quantity: 5 }),
+          line({ row_index: 1, mpn: 'TPS62840DLCR', quantity: 1 }),
+        ],
+      },
+    ]
+    const onAdd = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <PartsCatalog
+        boards={threeBoards}
+        catalog={buildCatalog(threeBoards)}
+        cart={[]}
+        loading={false}
+        error={null}
+        failed={0}
+        onAdd={onAdd}
+      />,
+    )
+
+    // Open picker and check Controller + Power (menu stays open across checkbox clicks).
+    await user.click(screen.getByRole('button', { name: /^Board: All boards/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Controller/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Power/ }))
+    await user.keyboard('{Escape}')
+
+    expect(screen.getByRole('button', { name: /^Board: 2 boards/ })).toBeInTheDocument()
+    expect(screen.getByLabelText('Quantity of LM7805CT')).toBeInTheDocument()
+    expect(screen.getByLabelText('Quantity of TPS62840DLCR')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Quantity of BME280')).not.toBeInTheDocument()
+    // Shared cap quantity sums Controller (3) + Power (5) = 8.
+    expect(screen.getByLabelText('Quantity of GRM155R61A104KA01D')).toHaveValue('8')
+
+    // Add 2 boards adds only Controller + Power (not Sensor's BME280).
+    await user.click(screen.getByRole('button', { name: 'Add 2 boards' }))
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ mpn: 'LM7805CT', quantity: 2 }),
+        expect.objectContaining({ mpn: 'GRM155R61A104KA01D', quantity: 8 }),
+        expect.objectContaining({ mpn: 'TPS62840DLCR', quantity: 1 }),
+      ]),
+    )
+    expect(onAdd.mock.calls[0][0].map((l: { mpn: string }) => l.mpn)).not.toContain('BME280')
+
+    // Unchecking Power leaves only Controller; clicking All boards resets to all 3 boards.
+    await user.click(screen.getByRole('button', { name: /^Board: 2 boards/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Power/ }))
+    expect(screen.queryByLabelText('Quantity of TPS62840DLCR')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /All boards/ }))
+    expect(screen.getByRole('button', { name: /^Board: All boards/ })).toBeInTheDocument()
+    expect(screen.getByLabelText('Quantity of BME280')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add all' })).toBeInTheDocument()
   })
 
   it('tints rows that are already in the cart', () => {
