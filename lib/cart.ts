@@ -35,6 +35,10 @@ export type CartLine = {
   /** Tracked stock from the BOM analyze line, when known. */
   total_avail: number | null
   quantity: number
+  /** Base quantity before per-line attrition spares, when applied. */
+  base_quantity?: number
+  /** Applied per-line attrition percent. */
+  attrition_pct?: number
 }
 
 export type SuggestionSource = 'Prokuro AI' | 'Your AML' | 'Line brief' | 'Board' | 'Attrition rule'
@@ -53,6 +57,25 @@ export type Suggestion = {
 export const CART_STORAGE_KEY = 'prokuro:buy-cart:v1'
 export const DISMISSED_STORAGE_KEY = 'prokuro:buy-cart-dismissed:v1'
 export const ATTRITION_RATE = 0.1
+export const MAX_ATTRITION_PCT = 1000
+
+function cleanAttritionPct(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return undefined
+  return Math.min(value, MAX_ATTRITION_PCT)
+}
+
+function cleanBaseQuantity(value: unknown, quantity: number): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
+  const rounded = Math.round(value)
+  return rounded >= 1 && rounded <= quantity ? rounded : undefined
+}
+
+function withoutAttrition(line: CartLine): CartLine {
+  const next = { ...line }
+  delete next.base_quantity
+  delete next.attrition_pct
+  return next
+}
 
 /** Extra pieces for a given attrition percent (e.g. 10 → 10%). */
 export function attritionExtra(quantity: number, ratePercent: number): number {
@@ -177,6 +200,8 @@ export function cartLineFrom(
     need_by?: string | null
     factory_lead_days?: number | null
     total_avail?: number | null
+    base_quantity?: number
+    attrition_pct?: number
     /** Catalog parts carry the worst-risk analyze line here. */
     line?: AnalyzedLine
   },
@@ -184,6 +209,9 @@ export function cartLineFrom(
 ): CartLine {
   const mpn = part.mpn.trim()
   const fromLine = part.line
+  const rounded = Math.max(1, Math.round(quantity))
+  const attrition_pct = cleanAttritionPct(part.attrition_pct)
+  const base_quantity = attrition_pct != null ? cleanBaseQuantity(part.base_quantity, rounded) : undefined
   return {
     key: partKey(mpn),
     mpn,
@@ -193,7 +221,8 @@ export function cartLineFrom(
     need_by: cleanNeedBy(part.need_by ?? fromLine?.need_by),
     factory_lead_days: cleanLeadDays(part.factory_lead_days ?? fromLine?.factory_lead_days),
     total_avail: cleanAvail(part.total_avail ?? fromLine?.total_avail),
-    quantity: Math.max(1, Math.round(quantity)),
+    quantity: rounded,
+    ...(attrition_pct != null && base_quantity != null ? { base_quantity, attrition_pct } : {}),
   }
 }
 
@@ -202,7 +231,13 @@ export function addToCart(cart: CartLine[], additions: CartLine[]): CartLine[] {
   for (const add of additions) {
     const existing = next.find((line) => line.key === add.key)
     if (existing) {
-      existing.quantity += add.quantity
+      if (existing.attrition_pct != null) {
+        const nextBase = (existing.base_quantity ?? existing.quantity) + (add.base_quantity ?? add.quantity)
+        existing.base_quantity = nextBase
+        existing.quantity = nextBase + attritionExtra(nextBase, existing.attrition_pct)
+      } else {
+        existing.quantity += add.quantity
+      }
       existing.manufacturer ??= add.manufacturer
       existing.description ??= add.description
       existing.fit = mergeFit(existing.fit, add.fit)
@@ -218,7 +253,19 @@ export function addToCart(cart: CartLine[], additions: CartLine[]): CartLine[] {
 
 export function setCartQuantity(cart: CartLine[], key: string, quantity: number): CartLine[] {
   if (!Number.isFinite(quantity) || quantity < 1) return cart
-  return cart.map((line) => (line.key === key ? { ...line, quantity: Math.round(quantity) } : line))
+  return cart.map((line) => (line.key === key ? { ...withoutAttrition(line), quantity: Math.round(quantity) } : line))
+}
+
+export function setCartAttrition(cart: CartLine[], key: string, ratePercent: number): CartLine[] {
+  const pct = cleanAttritionPct(ratePercent)
+  return cart.map((line) => {
+    if (line.key !== key) return line
+    const base = line.base_quantity ?? line.quantity
+    if (pct == null) return { ...withoutAttrition(line), quantity: base }
+    const extra = attritionExtra(base, pct)
+    if (extra < 1) return { ...withoutAttrition(line), quantity: base }
+    return { ...line, base_quantity: base, attrition_pct: pct, quantity: base + extra }
+  })
 }
 
 export function removeFromCart(cart: CartLine[], key: string): CartLine[] {
@@ -377,7 +424,12 @@ export function buildSuggestions(
     const builds = Math.max(
       1,
       Math.round(
-        Math.min(...started.map((line) => cart.find((item) => item.key === line.key)!.quantity / line.quantity)),
+        Math.min(
+          ...started.map((line) => {
+            const item = cart.find((entry) => entry.key === line.key)!
+            return (item.base_quantity ?? item.quantity) / line.quantity
+          }),
+        ),
       ),
     )
     const missing = lines
@@ -397,6 +449,7 @@ export function buildSuggestions(
     .map((item) => {
       const part = byKey.get(item.key)
       if (!part || !isPassive(part.line) || isPendingLine(part.line)) return null
+      if (item.attrition_pct != null && item.attrition_pct > 0) return null
       if (dismissed.has(`attrition:${item.key}`)) return null
       const extra = attritionExtra(item.quantity, ATTRITION_RATE * 100)
       if (extra < 1) return null

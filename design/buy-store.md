@@ -30,7 +30,7 @@ The page becomes a store with three areas.
 
 1. **Swap an at-risk part.** The cart holds a Critical or Watch part, and its BOM line has an alternate. That alternate comes from the Bedrock line brief (`brief.alternate`) or the customer's own AML column (`aml_candidates`). We offer "Add alternate" with the brief's reason.
 2. **Finish the board.** Some of a board's lines are in the cart but not all of them. We offer "Add the N missing parts", at the quantity ratio of what's already there.
-3. **Attrition on passives.** Resistors, capacitors, inductors and ferrites (by refdes prefix or category) get a pick-and-place loss allowance. We suggest topping each up by 10%, minimum +10 pieces. This is the usual EMS allowance; it's a rule, not AI, and the UI says so.
+3. **Attrition on passives.** Resistors, capacitors, inductors and ferrites (by refdes prefix or category) get a pick-and-place loss allowance. We suggest topping each up by 10%. This is the usual EMS allowance; it's a rule, not AI, and the UI says so.
 
 Each suggestion names its source ("Line brief", "Your AML", "Board", "Attrition rule"), so nothing pretends to be smarter than it is.
 

@@ -29,6 +29,7 @@ import {
   DISMISSED_STORAGE_KEY,
   parseStoredCart,
   removeFromCart,
+  setCartAttrition,
   setCartFit,
   setCartNeedBy,
   setCartQuantity,
@@ -470,6 +471,7 @@ export default function SourcingPage() {
             canWrite={canWrite}
             writeBlockedNote={writeBlockedNote}
             onQuantity={(key, quantity) => setCart((current) => setCartQuantity(current, key, quantity))}
+            onAttrition={(key, rate) => setCart((current) => setCartAttrition(current, key, rate))}
             onFit={(key, fit) => setCart((current) => setCartFit(current, key, fit))}
             onNeedBy={(needBy) => setCart((current) => setCartNeedBy(current, needBy))}
             onRemove={(key) => setCart((current) => removeFromCart(current, key))}

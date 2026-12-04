@@ -97,6 +97,7 @@ describe('PartsCatalog', () => {
     expect(screen.getByLabelText('Quantity of LM7805CT')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Board: Controller/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add whole board' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add whole board' }).className).toMatch(/whitespace-nowrap/)
   })
 
   it('tints rows that are already in the cart', () => {
@@ -113,7 +114,9 @@ describe('PartsCatalog', () => {
     )
     const input = screen.getByLabelText('Quantity of LM7805CT')
     const row = input.closest('tr') as HTMLElement
-    expect(row.className).toMatch(/bg-mk-accent/)
+    expect(row.className).toMatch(/bg-mk-accent\/\[0\.14\]/)
+    expect(row.querySelector('td')?.className).toMatch(/shadow-\[inset_3px_0_0_0_var\(--mk-accent\)\]/)
+    expect(input.closest('td')?.className).toMatch(/color-mix/)
     expect(within(row).getByText(/4 in cart/)).toBeInTheDocument()
   })
 
@@ -162,11 +165,14 @@ describe('PartsCatalog', () => {
     expect(screen.queryByLabelText('Quantity of PART25')).not.toBeInTheDocument()
   })
 
-  it('keeps the Add control in a sticky right column', () => {
+  it('keeps the Add control compact inside a sticky right column wide enough for the stepper', () => {
     setup()
     const add = screen.getAllByRole('button', { name: 'Add' })[0]
     const cell = add.closest('td')
     expect(cell?.className).toMatch(/sticky/)
     expect(cell?.className).toMatch(/right-0/)
+    expect(add.className).toMatch(/min-h-8/)
+    const headers = screen.getAllByRole('columnheader')
+    expect(headers.at(-1)?.className).toMatch(/w-\[13rem\]/)
   })
 })

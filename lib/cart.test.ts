@@ -9,6 +9,7 @@ import {
   cartLineFrom,
   isPassive,
   parseStoredCart,
+  setCartAttrition,
   setCartNeedBy,
   setCartQuantity,
   type Board,
@@ -205,6 +206,57 @@ describe('attritionExtra', () => {
   })
 })
 
+describe('setCartAttrition', () => {
+  it('applies from base quantity without compounding, updates percent, and resets to base at 0%', () => {
+    const initial = [cartLineFrom({ mpn: 'RC0402FR-0710KL' }, 100)]
+    const at10 = setCartAttrition(initial, 'RC0402FR-0710KL', 10)
+    expect(at10[0]).toMatchObject({ quantity: 110, base_quantity: 100, attrition_pct: 10 })
+
+    // Repeating at the same rate must not compound 110 → 121.
+    const repeated = setCartAttrition(at10, 'RC0402FR-0710KL', 10)
+    expect(repeated[0]).toMatchObject({ quantity: 110, base_quantity: 100, attrition_pct: 10 })
+
+    // Changing percent recalculates against base 100 (105, not 116).
+    const at5 = setCartAttrition(repeated, 'RC0402FR-0710KL', 5)
+    expect(at5[0]).toMatchObject({ quantity: 105, base_quantity: 100, attrition_pct: 5 })
+
+    // Setting 0% restores base quantity and clears attrition metadata.
+    const reset = setCartAttrition(at5, 'RC0402FR-0710KL', 0)
+    expect(reset[0].quantity).toBe(100)
+    expect(reset[0].base_quantity).toBeUndefined()
+    expect(reset[0].attrition_pct).toBeUndefined()
+  })
+
+  it('recomputes spares on addToCart and clears attrition on manual setCartQuantity', () => {
+    let cart = setCartAttrition([cartLineFrom({ mpn: 'RC0402FR-0710KL' }, 100)], 'RC0402FR-0710KL', 10)
+    cart = addToCart(cart, [cartLineFrom({ mpn: 'RC0402FR-0710KL' }, 50)])
+    expect(cart[0]).toMatchObject({ base_quantity: 150, attrition_pct: 10, quantity: 165 })
+
+    const manual = setCartQuantity(cart, 'RC0402FR-0710KL', 200)
+    expect(manual[0].quantity).toBe(200)
+    expect(manual[0].base_quantity).toBeUndefined()
+    expect(manual[0].attrition_pct).toBeUndefined()
+  })
+
+  it('round-trips valid attrition through parseStoredCart and ignores corrupt metadata', () => {
+    const saved = setCartAttrition([cartLineFrom({ mpn: 'RC0402FR-0710KL' }, 100)], 'RC0402FR-0710KL', 12.5)
+    const loaded = parseStoredCart(JSON.stringify(saved))
+    expect(loaded[0]).toMatchObject({ quantity: 113, base_quantity: 100, attrition_pct: 12.5 })
+
+    const corrupt = parseStoredCart('[{"mpn":"X","quantity":10,"base_quantity":50,"attrition_pct":10}]')
+    expect(corrupt[0].quantity).toBe(10)
+    expect(corrupt[0].base_quantity).toBeUndefined()
+    expect(corrupt[0].attrition_pct).toBeUndefined()
+  })
+
+  it('skips lines that already have per-line attrition in the bulk attrition suggestion', () => {
+    const boards = [controller]
+    const catalog = buildCatalog(boards)
+    const cart = setCartAttrition([cartLineFrom({ mpn: 'RC0402FR-0710KL' }, 100)], 'RC0402FR-0710KL', 5)
+    expect(buildSuggestions(cart, catalog, boards).find((s) => s.source === 'Attrition rule')).toBeUndefined()
+  })
+})
+
 describe('buildSuggestions', () => {
   const boards = [controller, sensor]
   const catalog = buildCatalog(boards)
@@ -222,6 +274,16 @@ describe('buildSuggestions', () => {
     expect(board.add.map((item) => [item.key, item.quantity])).toEqual([
       ['GRM155R61A104KA01D', 30],
       ['RC0402FR-0710KL', 20],
+    ])
+  })
+
+  it('sizes board suggestions from base quantity rather than attrition-padded quantity', () => {
+    const cart = setCartAttrition([cartLineFrom({ mpn: 'LM7805CT' }, 100)], 'LM7805CT', 10)
+    const board = buildSuggestions(cart, catalog, boards).find((s) => s.source === 'Board')!
+    expect(board.detail).toBe('Sized for 100 builds, matching what you already added.')
+    expect(board.add.map((item) => [item.key, item.quantity])).toEqual([
+      ['GRM155R61A104KA01D', 300],
+      ['RC0402FR-0710KL', 200],
     ])
   })
 

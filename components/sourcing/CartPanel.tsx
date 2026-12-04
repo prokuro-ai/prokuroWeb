@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { Sparkles, X } from 'lucide-react'
 import QtyInput from '@/components/app/QtyInput'
 import { appField, appPrimaryBtn, appSheet, appTextBtn } from '@/components/app/chrome'
-import { attritionExtra, type CartLine, type Suggestion } from '@/lib/cart'
+import { attritionExtra, MAX_ATTRITION_PCT, type CartLine, type Suggestion } from '@/lib/cart'
 import { MAX_RUN_LINES, type CartPlanLine, type Tone } from '@/lib/sourcingPlan'
 import { buyerMessage, money, statusLabel } from '@/lib/purchaseDisplay'
 import { cartScheduleCallouts } from '@/lib/scheduleCallouts'
@@ -38,14 +38,31 @@ function CartQty({ line, onQuantity }: { line: CartLine; onQuantity: (key: strin
 
 function LineAttrition({
   line,
-  onQuantity,
+  onAttrition,
 }: {
   line: CartLine
-  onQuantity: (key: string, quantity: number) => void
+  onAttrition: (key: string, ratePercent: number) => void
 }) {
-  const [pct, setPct] = useState('10')
-  const rate = Number.parseFloat(pct)
-  const extra = attritionExtra(line.quantity, Number.isFinite(rate) ? rate : 0)
+  const [pct, setPct] = useState(() =>
+    line.attrition_pct != null ? String(line.attrition_pct) : '10',
+  )
+  const base = line.base_quantity ?? line.quantity
+  const appliedPct = line.attrition_pct ?? 0
+  const parsed = Number.parseFloat(pct)
+  const rate = Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, MAX_ATTRITION_PCT) : 0
+  const extra = attritionExtra(base, rate)
+  const appliedExtra = Math.max(0, line.quantity - base)
+  const isApplied = appliedPct > 0 && rate === appliedPct && base + extra === line.quantity
+  const canApply = !isApplied && (extra >= 1 || appliedPct > 0)
+  const label = isApplied
+    ? `Applied (+${appliedExtra.toLocaleString()})`
+    : appliedPct > 0
+      ? extra >= 1
+        ? `Set +${extra.toLocaleString()} spares`
+        : 'Remove spares'
+      : extra >= 1
+        ? `Add ${extra.toLocaleString()} spares`
+        : 'Add spares'
   return (
     <label className="mt-1.5 flex flex-wrap items-center gap-2 text-[12px] text-mk-ink-subtle">
       <span className="shrink-0">Attrition %</span>
@@ -59,11 +76,11 @@ function LineAttrition({
       />
       <button
         type="button"
-        disabled={extra < 1}
-        onClick={() => onQuantity(line.key, line.quantity + extra)}
+        disabled={!canApply}
+        onClick={() => onAttrition(line.key, rate)}
         className={appTextBtn}
       >
-        {extra >= 1 ? `Add ${extra.toLocaleString()} spares` : 'Add spares'}
+        {label}
       </button>
     </label>
   )
@@ -78,6 +95,7 @@ export default function CartPanel({
   canWrite,
   writeBlockedNote,
   onQuantity,
+  onAttrition,
   onFit,
   onNeedBy,
   onRemove,
@@ -104,6 +122,7 @@ export default function CartPanel({
   canWrite: boolean
   writeBlockedNote: ReactNode
   onQuantity: (key: string, quantity: number) => void
+  onAttrition: (key: string, ratePercent: number) => void
   onFit: (key: string, fit: string) => void
   onNeedBy: (needBy: string | null) => void
   onRemove: (key: string) => void
@@ -247,7 +266,7 @@ export default function CartPanel({
                           className={`${appField} h-7 w-36 px-2 text-[12px]`}
                         />
                       </label>
-                      <LineAttrition line={line} onQuantity={onQuantity} />
+                      <LineAttrition line={line} onAttrition={onAttrition} />
                       {supplierUrl ? (
                         <a
                           href={supplierUrl}

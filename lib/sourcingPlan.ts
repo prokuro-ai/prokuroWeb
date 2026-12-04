@@ -8,6 +8,7 @@ import {
 } from '@/lib/cart'
 import { briefAlternate } from '@/lib/decision'
 import { money } from '@/lib/purchaseDisplay'
+import { supplierSearchUrl } from '@/lib/supplierLink'
 import type {
   PartLifecycle,
   SourcingAlternate,
@@ -330,7 +331,10 @@ export function applyPlan(cart: CartLine[], plan: SourcingPlan, swaps: ReadonlyS
     }
     if (line?.status === 'ready' && line.buy && line.buy.quantity > item.quantity) {
       raised += 1
-      kept.push({ ...item, quantity: line.buy.quantity })
+      const next = { ...item, quantity: line.buy.quantity }
+      delete next.base_quantity
+      delete next.attrition_pct
+      kept.push(next)
       continue
     }
     kept.push(item)
@@ -423,10 +427,12 @@ export function planCsv(plan: SourcingPlan, swaps: ReadonlySet<string>): string 
     'Currency',
     'Status',
     'Notes',
+    'Supplier link',
   ]
   const rows = plan.lines.map((line) => {
     const swap = line.alternate && swaps.has(partKey(line.mpn)) ? line.alternate : null
     const buy = swap ? swap.buy : line.buy
+    const mpn = swap ? swap.mpn : (buy?.mpn ?? line.mpn)
     const notes = swap
       ? [`Swapped in for ${line.mpn}`]
       : [
@@ -434,7 +440,7 @@ export function planCsv(plan: SourcingPlan, swaps: ReadonlySet<string>): string 
           statusHint(line),
         ].filter((text): text is string => !!text)
     return [
-      swap ? swap.mpn : (buy?.mpn ?? line.mpn),
+      mpn,
       swap?.manufacturer ?? line.manufacturer,
       swap?.description ?? line.description,
       line.requested,
@@ -445,6 +451,7 @@ export function planCsv(plan: SourcingPlan, swaps: ReadonlySet<string>): string 
       buy ? plan.currency : null,
       swap ? 'Ready (swap)' : STATUS_META[line.status].label,
       notes.join('; '),
+      supplierSearchUrl(mpn),
     ]
   })
   return [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')
