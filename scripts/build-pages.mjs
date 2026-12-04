@@ -85,7 +85,7 @@ function build() {
     // Product deep-links (Login / Try Prokuro) on the marketing site.
     // Override only for local experiments — never publish *.amplifyapp.com here.
     NEXT_PUBLIC_APP_ORIGIN:
-      process.env.NEXT_PUBLIC_APP_ORIGIN || 'https://app.prokuro.ai',
+      process.env.NEXT_PUBLIC_APP_ORIGIN || 'https://home.prokuro.ai',
   }
   const result = spawnSync('npx', ['next', 'build'], {
     cwd: root,
