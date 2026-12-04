@@ -5,10 +5,10 @@ import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import EmptyState from '@/components/app/EmptyState'
 import QtyInput from '@/components/app/QtyInput'
-import { appColHead, appField, appGhostBtn, appSheet, appTextBtn } from '@/components/app/chrome'
+import { appColHead, appField, appGhostBtn, appPrimaryBtn, appSheet } from '@/components/app/chrome'
 import BoardPicker, { type BoardOption } from '@/components/sourcing/BoardPicker'
 import { lineStatusLabel, riskTone, stockHot, stockLabel } from '@/lib/bomLineDisplay'
-import { boardToCart, cartLineFrom, type Board, type CartLine, type CatalogPart } from '@/lib/cart'
+import { addToCart, boardToCart, cartLineFrom, type Board, type CartLine, type CatalogPart } from '@/lib/cart'
 import { isPendingLine, lifecycleLabel, lineRiskLevel } from '@/lib/risk'
 
 const ALL = 'all'
@@ -159,14 +159,24 @@ export default function PartsCatalog({
             />
           </div>
         </div>
-        {board ? (
+        {!loading && boards.length > 0 ? (
           <div className="flex items-center gap-2">
             <span className="flex items-center gap-2 text-[13px] text-mk-ink-muted">
               Builds
               <QtyInput label="Builds" value={builds} onChange={setBuilds} />
             </span>
-            <button type="button" onClick={() => onAdd(boardToCart(board, buildCount))} className={appGhostBtn}>
-              Add whole board
+            <button
+              type="button"
+              onClick={() => {
+                if (board) {
+                  onAdd(boardToCart(board, buildCount))
+                  return
+                }
+                onAdd(boards.reduce((lines, next) => addToCart(lines, boardToCart(next, buildCount)), [] as CartLine[]))
+              }}
+              className={appPrimaryBtn}
+            >
+              {board ? 'Add whole board' : 'Add all'}
             </button>
           </div>
         ) : null}
@@ -207,10 +217,16 @@ export default function PartsCatalog({
               : visible.map((part) => {
                   const life = isPendingLine(part.line) ? null : lifecycleLabel(part.line.lifecycle_status)
                   const carted = inCart.get(part.key)
+                  const rowBg = carted
+                    ? 'bg-mk-accent/[0.08] hover:bg-mk-accent/[0.12]'
+                    : 'hover:bg-mk-raised/70'
+                  const stickyBg = carted
+                    ? 'bg-mk-accent/[0.08] group-hover:bg-mk-accent/[0.12]'
+                    : 'bg-mk-canvas group-hover:bg-mk-raised/70'
                   return (
                     <tr
                       key={part.key}
-                      className="group border-b border-mk-line last:border-b-0 hover:bg-mk-raised/70"
+                      className={`group border-b border-mk-line last:border-b-0 ${rowBg}`}
                     >
                       <td className="px-4 py-2.5">
                         <span className="mk-data block truncate text-mk-ink" title={part.mpn}>
@@ -241,14 +257,16 @@ export default function PartsCatalog({
                           <span className="text-mk-ink-subtle"> · {life}</span>
                         ) : null}
                       </td>
-                      <td className="sticky right-0 z-10 bg-mk-canvas px-4 py-2 shadow-[-8px_0_8px_-8px_rgba(15,27,45,0.12)] group-hover:bg-mk-raised/70">
+                      <td
+                        className={`sticky right-0 z-10 px-4 py-2 shadow-[-8px_0_8px_-8px_rgba(15,27,45,0.12)] ${stickyBg}`}
+                      >
                         <div className="flex items-center justify-end gap-3">
                           <QtyInput
                             label={`Quantity of ${part.mpn}`}
                             value={qtyDrafts[part.key] ?? String(defaultQty(part, boardId, buildCount))}
                             onChange={(value) => setQtyDrafts((current) => ({ ...current, [part.key]: value }))}
                           />
-                          <button type="button" onClick={() => addPart(part)} className={appTextBtn}>
+                          <button type="button" onClick={() => addPart(part)} className={appGhostBtn}>
                             Add
                           </button>
                         </div>

@@ -53,7 +53,6 @@ export type Suggestion = {
 export const CART_STORAGE_KEY = 'prokuro:buy-cart:v1'
 export const DISMISSED_STORAGE_KEY = 'prokuro:buy-cart-dismissed:v1'
 export const ATTRITION_RATE = 0.1
-export const ATTRITION_MIN = 10
 
 export function partKey(mpn: string): string {
   return mpn.trim().toUpperCase()
@@ -392,7 +391,8 @@ export function buildSuggestions(
       const part = byKey.get(item.key)
       if (!part || !isPassive(part.line) || isPendingLine(part.line)) return null
       if (dismissed.has(`attrition:${item.key}`)) return null
-      const extra = Math.max(ATTRITION_MIN, Math.ceil(item.quantity * ATTRITION_RATE))
+      const extra = Math.ceil(item.quantity * ATTRITION_RATE)
+      if (extra < 1) return null
       return { ...item, quantity: extra }
     })
     .filter((line): line is CartLine => line !== null)
@@ -402,7 +402,7 @@ export function buildSuggestions(
       keys: topUps.map((line) => `attrition:${line.key}`),
       source: 'Attrition rule',
       title: `Spares for ${topUps.length} ${topUps.length === 1 ? 'passive' : 'passives'}`,
-      detail: `Adds ${Math.round(ATTRITION_RATE * 100)}% (at least ${ATTRITION_MIN} pcs) for pick-and-place loss.`,
+      detail: `Adds ${Math.round(ATTRITION_RATE * 100)}% for pick-and-place loss.`,
       add: topUps,
     })
   }
