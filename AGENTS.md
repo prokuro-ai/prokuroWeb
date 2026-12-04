@@ -26,6 +26,13 @@ Story → tasks → one small PR per task, opened after the design doc. Never pu
 
 Destroying `Prokuro` and redeploying mints new Cognito, Amplify app ID, ALB DNS, and ACM cert. Never hardcode those ARNs/IDs across deploys. After recreate: GoDaddy ACM validation CNAME, then CNAME `api` → new `AlbDnsName`; Amplify URL is `AmplifyAppId` from stack outputs. See CDK `AGENTS.md` (Gateway TLS).
 
+### Google Sheets OAuth (GCP projects)
+
+- **Production Sheets OAuth:** GCP project `575689358060` ("Prokuro"), owned by `billing@prokuro.ai` (AWS secret `prokuro/google/sheets`, callback `https://api.prokuro.ai/v1/integrations/google/callback`, success redirect `https://home.prokuro.ai/account`).
+- **Local dev Sheets OAuth:** GCP project `851446515837` ("Prokuro Sheets", in `prokuroBackend/.env`). Changing Audience/Test users there does **not** affect production.
+- **Cognito Google sign-in:** separate GCP project `463899320777` (AWS secret `prokuro/google/oauth`). Never reuse it for Sheets.
+- Project `575689358060` is **In production** (unverified — users click *Advanced → Go to prokuro.ai (unsafe)*; 100-lifetime-user cap until verified). Do **not** submit for Google OAuth verification while `drive.metadata.readonly` (Restricted scope → CASA security audit) is requested — deploy the `drive.file` + Google Picker migration first (see `prokuroWeb/design/google-sheets-picker-drive-file.md`), then remove the old scopes in GCP Data Access and submit Brand verification.
+
 ## After frontend changes: always publish
 
 Pushing source to `main` alone does **not** update the live marketing site. Two deploy paths exist:
