@@ -98,6 +98,40 @@ function build() {
   }
 }
 
+function appOrigin() {
+  return (process.env.NEXT_PUBLIC_APP_ORIGIN || 'https://home.prokuro.ai').replace(
+    /\/$/,
+    '',
+  )
+}
+
+/** GitHub Pages has no product /login|/signup — redirect to the Amplify origin. */
+function writeAuthRedirects(outDir) {
+  const origin = appOrigin()
+  for (const route of ['login', 'signup']) {
+    const target = `${origin}/${route}`
+    const dir = path.join(outDir, route)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(
+      path.join(dir, 'index.html'),
+      `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta http-equiv="refresh" content="0;url=${target}"/>
+  <link rel="canonical" href="${target}"/>
+  <title>Redirecting…</title>
+  <script>location.replace(${JSON.stringify(target)})</script>
+</head>
+<body>
+  <p>Continuing to <a href="${target}">${target}</a>…</p>
+</body>
+</html>
+`,
+    )
+  }
+}
+
 function finalizeOut() {
   const outDir = path.join(root, 'out')
   const indexHtml = path.join(outDir, 'index.html')
@@ -109,6 +143,7 @@ function finalizeOut() {
   // GitHub Pages serves 404.html for unknown paths; use the real not-found page.
   const fallback404 = existsSync(notFoundPage) ? notFoundPage : indexHtml
   cpSync(fallback404, notFoundRoot)
+  writeAuthRedirects(outDir)
   writeFileSync(path.join(outDir, '.nojekyll'), '')
   writeFileSync(
     path.join(outDir, '.pages-build.json'),
