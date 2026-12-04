@@ -8,7 +8,7 @@ import AccessWall from '@/components/AccessWall'
 import { ProkuroWordmark } from '@/components/brand/ProkuroLogo'
 import { displayNameForUser, initialsForUser, signOut } from '@/lib/auth'
 import { getBillingStatus, type BillingAccountStatus } from '@/lib/api'
-import { LogOut, Menu, X } from 'lucide-react'
+import { ChevronsUpDown, LogOut, Menu, Settings, X } from 'lucide-react'
 import { useMkDesktop } from '@/components/app/media'
 import { useSettings } from '@/components/settings/SettingsContext'
 import SettingsModal from '@/components/settings/SettingsModal'
@@ -106,8 +106,15 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     function handleClick(e: MouseEvent) {
       if (profileRef.current && !profileRef.current.contains(e.target as Node)) setProfileOpen(false)
     }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setProfileOpen(false)
+    }
     document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('mousedown', handleClick)
+      document.removeEventListener('keydown', handleKey)
+    }
   }, [])
 
   const navItems = useMemo(() => {
@@ -158,31 +165,43 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   )
 
   const profileMenu = profileOpen ? (
-    <div className="absolute bottom-full left-0 z-50 mb-2 w-full overflow-hidden rounded-[8px] border border-mk-line bg-mk-canvas shadow-[var(--mk-shadow)]">
-      <div className="px-4 py-3">
-        <p className="truncate text-[13px] font-semibold text-mk-ink">{displayName || user.email}</p>
-        <p className="truncate text-[12px] text-mk-ink-subtle">{user.email}</p>
+    <div
+      role="menu"
+      className="absolute inset-x-0 bottom-full z-50 mb-2 overflow-hidden rounded-[8px] border border-mk-line bg-mk-canvas shadow-[var(--mk-shadow)]"
+    >
+      <div className="border-b border-mk-line px-3 py-2.5">
+        <p className="truncate text-[13px] font-semibold leading-snug text-mk-ink">
+          {displayName || user.email}
+        </p>
+        {displayName ? (
+          <p className="mt-0.5 truncate text-[12px] leading-snug text-mk-ink-subtle">{user.email}</p>
+        ) : null}
       </div>
-      {provisioned ? (
+      <div className="p-1">
+        {provisioned ? (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              openSettings('profile')
+              setProfileOpen(false)
+            }}
+            className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-left text-[13px] font-medium text-mk-ink transition-colors hover:bg-mk-raised"
+          >
+            <Settings className="h-3.5 w-3.5 shrink-0 text-mk-ink-subtle" />
+            <span>Settings</span>
+          </button>
+        ) : null}
         <button
           type="button"
-          onClick={() => {
-            openSettings('profile')
-            setProfileOpen(false)
-          }}
-          className="flex w-full items-center px-4 py-2.5 text-left text-[13px] font-medium text-mk-ink hover:bg-mk-raised"
+          role="menuitem"
+          onClick={handleSignOut}
+          className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-left text-[13px] font-medium text-mk-red transition-colors hover:bg-mk-red/5"
         >
-          Settings
+          <LogOut className="h-3.5 w-3.5 shrink-0" />
+          <span>Sign out</span>
         </button>
-      ) : null}
-      <div className="mx-3 my-1 h-px bg-mk-line" />
-      <button
-        type="button"
-        onClick={handleSignOut}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[13px] font-medium text-mk-red hover:bg-mk-raised"
-      >
-        <LogOut className="h-3.5 w-3.5 shrink-0" /> Sign out
-      </button>
+      </div>
     </div>
   ) : null
 
@@ -245,23 +264,30 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
         {nav}
 
-        <div className="relative mt-auto p-3" ref={profileRef}>
-          {profileMenu}
-          <button
-            type="button"
-            onClick={() => setProfileOpen((open) => !open)}
-            className={`flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-left transition-colors ${
-              profileOpen || settingsOpen ? 'bg-mk-canvas' : 'hover:bg-mk-canvas/80'
-            }`}
-            aria-label="Account menu"
-          >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-mk-ink text-[11px] font-semibold text-mk-canvas">
-              {initials}
-            </div>
-            <span className="min-w-0 truncate text-[13px] font-medium text-mk-ink">
-              {displayName || user.email}
-            </span>
-          </button>
+        <div className="mt-auto p-3">
+          <div className="relative" ref={profileRef}>
+            {profileMenu}
+            <button
+              type="button"
+              onClick={() => setProfileOpen((open) => !open)}
+              className={`flex w-full items-center gap-2.5 rounded-[8px] border px-2.5 py-2 text-left transition-colors ${
+                profileOpen || settingsOpen
+                  ? 'border-mk-line bg-mk-canvas'
+                  : 'border-transparent hover:bg-mk-canvas/80'
+              }`}
+              aria-label="Account menu"
+              aria-haspopup="menu"
+              aria-expanded={profileOpen}
+            >
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-mk-ink text-[11px] font-semibold text-mk-canvas">
+                {initials}
+              </div>
+              <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-mk-ink">
+                {displayName || user.email}
+              </span>
+              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-mk-ink-subtle" aria-hidden />
+            </button>
+          </div>
         </div>
       </aside>
 
