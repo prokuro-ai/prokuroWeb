@@ -23,6 +23,24 @@ export interface AuthUser {
 
 export type EmailVerificationFlow = 'signUp' | 'signIn'
 
+/** Browser session for `docker-compose.local.yml`. Never set this on Amplify. */
+const LOCAL_AUTH = process.env.NEXT_PUBLIC_LOCAL_AUTH === '1'
+
+const LOCAL_USER: AuthUser = {
+  userId: 'local',
+  email: 'dev@prokuro.ai',
+  firstName: 'Local',
+  lastName: 'Dev',
+  company: '',
+}
+
+/** Gateway accepts this when `PROKURO_LOCAL_AUTH_BYPASS=1`. */
+const LOCAL_ID_TOKEN = 'test:local:dev@prokuro.ai|Local|Dev'
+
+export function localAuthEnabled(): boolean {
+  return LOCAL_AUTH
+}
+
 function authErrorName(err: unknown): string | undefined {
   if (err instanceof AuthError) return err.name
   if (err && typeof err === 'object' && 'name' in err && typeof err.name === 'string') {
@@ -45,6 +63,7 @@ function cleanAttrName(value: string | undefined): string {
 }
 
 export async function getAuthUser(): Promise<AuthUser | null> {
+  if (LOCAL_AUTH) return LOCAL_USER
   ensureConfigured()
   try {
     const current = await getCurrentUser()
@@ -162,6 +181,7 @@ export async function signInWithGoogle() {
 }
 
 export async function signOut() {
+  if (LOCAL_AUTH) return
   ensureConfigured()
   await amplifySignOut({ global: false })
 }
@@ -171,6 +191,7 @@ export async function updateProfile(input: {
   lastName?: string
   company?: string
 }) {
+  if (LOCAL_AUTH) return
   ensureConfigured()
   const attributes: Record<string, string> = {}
   if (input.firstName !== undefined) attributes.given_name = input.firstName.trim()
@@ -200,6 +221,7 @@ export function initialsForUser(user: AuthUser): string {
 }
 
 export async function getIdToken(): Promise<string | null> {
+  if (LOCAL_AUTH) return LOCAL_ID_TOKEN
   ensureConfigured()
   try {
     const { fetchAuthSession } = await import('aws-amplify/auth')

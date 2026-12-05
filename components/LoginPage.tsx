@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link } from '@/lib/navigation'
 import GoogleSignInButton from '@/components/GoogleSignInButton'
 import {
+  localAuthEnabled,
   startEmailLogin,
   completeEmailVerification,
   type EmailVerificationFlow,
@@ -76,6 +77,14 @@ export default function LoginPage() {
     } finally {
       setLoading(false)
     }
+  }
+
+  if (localAuthEnabled()) {
+    return (
+      <div className="font-mk-sans flex min-h-screen items-center justify-center bg-mk-raised p-6 text-[13px] text-mk-ink-muted">
+        Opening the app…
+      </div>
+    )
   }
 
   return (
