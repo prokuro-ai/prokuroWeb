@@ -21,9 +21,13 @@ import {
   STATUS_META,
   STATUS_ORDER,
   statusHint,
+  supplierCartCsv,
+  supplierCartFilename,
+  supplierCarts,
   swappedInCart,
   swapCaution,
   swapText,
+  unbuyableLineCount,
 } from '@/lib/sourcingPlan'
 import type { AnalyzedLine, SourcingAlternate, SourcingBuy, SourcingPlan, SourcingPlanLine } from '@/lib/types'
 
@@ -545,6 +549,191 @@ describe('planCsv', () => {
     expect(missing.startsWith('N1,,,10,,,,,,Not found,"No source lists')).toBe(true)
     expect(missing.endsWith(',https://www.digikey.com/en/products/result?keywords=N1')).toBe(true)
   })
+
+  it('uses the winning supplier SKU link when allocations are present', () => {
+    const csv = planCsv(
+      plan([
+        planLine({
+          mpn: 'RC0603FR-0710KL',
+          buy: buy({
+            mpn: 'RC0603FR-0710KL',
+            allocations: [
+              { provider: 'newark', sku: '98K7338', quantity: 10, unit_price: 0.011, total: 0.11, packaging: 'Cut tape' },
+            ],
+          }),
+        }),
+      ]),
+      new Set(),
+    )
+    const [, row] = csv.split('\r\n')
+    expect(row.endsWith(',https://www.newark.com/search?st=98K7338')).toBe(true)
+  })
+})
+
+describe('supplierCarts and supplierCartCsv', () => {
+  it('groups by supplier, splits multi-source lines, tracks swaps, and excludes unbuyable lines', () => {
+    const sourced = plan([
+      planLine({
+        mpn: 'GRM155',
+        manufacturer: 'Murata',
+        description: '0.1uF Cap',
+        requested: 50,
+        buy: buy({
+          mpn: 'GRM155',
+          quantity: 50,
+          unit_price: 0.02,
+          total: 1,
+          packaging: 'Cut tape',
+          allocations: [
+            { provider: 'digikey', sku: '490-1318-1-ND', quantity: 50, unit_price: 0.02, total: 1, packaging: 'Cut tape' },
+          ],
+        }),
+      }),
+      planLine({
+        mpn: 'STM32F4',
+        manufacturer: 'ST',
+        description: 'MCU',
+        requested: 100,
+        buy: buy({
+          mpn: 'STM32F4',
+          quantity: 100,
+          unit_price: 4.5,
+          total: 450,
+          sources: 2,
+          packaging: null,
+          allocations: [
+            { provider: 'newark', sku: '71T9854', quantity: 50, unit_price: 4, total: 200, packaging: 'Tray' },
+            { provider: 'digikey', sku: '497-STM-ND', quantity: 50, unit_price: 5, total: 250, packaging: 'Tray' },
+          ],
+        }),
+      }),
+      planLine({
+        mpn: 'SHORT1',
+        requested: 20,
+        status: 'short',
+        buy: buy({
+          mpn: 'SHORT1',
+          quantity: 8,
+          unit_price: 1.5,
+          total: 12,
+          allocations: [{ provider: 'newark', sku: null, quantity: 8, unit_price: 1.5, total: 12, packaging: 'Each' }],
+        }),
+      }),
+      planLine({
+        mpn: 'OOS1',
+        requested: 10,
+        status: 'out_of_stock',
+        buy: null,
+        alternate: alternate({
+          mpn: 'ALT-MOUSER',
+          manufacturer: 'TI',
+          description: '5V Reg',
+          buy: buy({
+            mpn: 'ALT-MOUSER',
+            quantity: 10,
+            unit_price: 0.8,
+            total: 8,
+            allocations: [
+              { provider: 'mouser', sku: '595-ALT', quantity: 10, unit_price: 0.8, total: 8, packaging: 'Tube' },
+            ],
+          }),
+        }),
+      }),
+      planLine({ mpn: 'GONE', requested: 2, status: 'not_found', buy: null }),
+    ])
+
+    expect(unbuyableLineCount(sourced, new Set())).toBe(2)
+    expect(unbuyableLineCount(sourced, new Set(['OOS1']))).toBe(1)
+
+    const carts = supplierCarts(sourced, new Set(['OOS1']))
+    expect(carts.map((c) => [c.provider, c.label, c.lines.length, c.totalPieces, c.total])).toEqual([
+      ['digikey', 'Digi-Key', 2, 100, 251],
+      ['newark', 'Newark', 2, 58, 212],
+      ['mouser', 'Mouser', 1, 10, 8],
+    ])
+
+    const [digikey, newark, mouser] = carts
+    expect(digikey.lines[1].notes).toEqual(['Split order (50 of 100 pcs)'])
+    expect(newark.lines[0].notes).toEqual(['Split order (50 of 100 pcs)'])
+    expect(newark.lines[1].notes).toEqual(['Partial stock (8 of 20 requested)'])
+    expect(mouser.lines[0].notes).toEqual(['Swapped in for OOS1'])
+
+    const dkRows = supplierCartCsv(digikey).split('\r\n')
+    expect(dkRows[0]).toBe(
+      'Supplier,Supplier SKU,Manufacturer Part Number,Manufacturer,Description,Quantity,Packaging,Unit price,Line total,Currency,Notes,Supplier link',
+    )
+    expect(dkRows[1]).toBe(
+      'Digi-Key,490-1318-1-ND,GRM155,Murata,0.1uF Cap,50,Cut tape,0.02000,1.00,USD,,https://www.digikey.com/en/products/result?keywords=490-1318-1-ND',
+    )
+    expect(dkRows[2]).toBe(
+      'Digi-Key,497-STM-ND,STM32F4,ST,MCU,50,Tray,5.00000,250.00,USD,Split order (50 of 100 pcs),https://www.digikey.com/en/products/result?keywords=497-STM-ND',
+    )
+
+    const nwRows = supplierCartCsv(newark).split('\r\n')
+    expect(nwRows[1]).toContain('Newark,71T9854,STM32F4,')
+    expect(nwRows[1].endsWith(',https://www.newark.com/search?st=71T9854')).toBe(true)
+    expect(nwRows[2]).toContain('Newark,,SHORT1,,,8,Each,1.50000,12.00,USD,Partial stock (8 of 20 requested),')
+    expect(nwRows[2].endsWith(',https://www.newark.com/search?st=SHORT1')).toBe(true)
+
+    const mouserRows = supplierCartCsv(mouser).split('\r\n')
+    expect(mouserRows[1]).toBe(
+      'Mouser,595-ALT,ALT-MOUSER,TI,5V Reg,10,Tube,0.80000,8.00,USD,Swapped in for OOS1,https://www.mouser.com/c/?q=595-ALT',
+    )
+    expect(supplierCartFilename('newark', '2026-12-04')).toBe('prokuro-cart-newark-2026-12-04.csv')
+  })
+
+  it('merges duplicate swapped-in parts at the same supplier and neutralises CSV formulas', () => {
+    const sourced = plan([
+      planLine({
+        mpn: 'A1',
+        status: 'not_found',
+        buy: null,
+        alternate: alternate({
+          mpn: '=X9',
+          buy: buy({
+            mpn: '=X9',
+            quantity: 10,
+            unit_price: 0.4,
+            total: 4,
+            allocations: [{ provider: 'digikey', sku: '+SKU-9', quantity: 10, unit_price: 0.4, total: 4 }],
+          }),
+        }),
+      }),
+      planLine({
+        mpn: 'B2',
+        status: 'not_found',
+        buy: null,
+        alternate: alternate({
+          mpn: '=X9',
+          buy: buy({
+            mpn: '=X9',
+            quantity: 15,
+            unit_price: 0.4,
+            total: 6,
+            allocations: [{ provider: 'digikey', sku: '+SKU-9', quantity: 15, unit_price: 0.4, total: 6 }],
+          }),
+        }),
+      }),
+    ])
+    const [cart] = supplierCarts(sourced, new Set(['A1', 'B2']))
+    expect(cart.lines).toHaveLength(1)
+    expect(cart.lines[0]).toMatchObject({
+      mpn: '=X9',
+      sku: '+SKU-9',
+      quantity: 25,
+      total: 10,
+      unit_price: 0.4,
+      notes: ['Swapped in for A1', 'Swapped in for B2'],
+    })
+    const [, row] = supplierCartCsv(cart).split('\r\n')
+    expect(row.startsWith(`Digi-Key,'+SKU-9,'=X9,,,25,,0.40000,10.00,USD,Swapped in for A1; Swapped in for B2,`)).toBe(
+      true,
+    )
+  })
+
+  it('returns an empty list for plans without supplier allocations', () => {
+    expect(supplierCarts(plan([planLine()]), new Set())).toEqual([])
+  })
 })
 
 describe('normalizePlan', () => {
@@ -630,6 +819,37 @@ describe('normalizePlan', () => {
     })!
     expect(normalized.lines[0].buy).toMatchObject({ unit_price: 0, total: 0 })
     expect(normalized.lines[0].alternate).toBeNull()
+  })
+
+  it('keeps valid buy allocations and drops malformed or unknown providers', () => {
+    const normalized = normalizePlan({
+      currency: 'USD',
+      lines: [
+        {
+          mpn: 'A1',
+          requested: 10,
+          status: 'ready',
+          buy: {
+            mpn: 'A1',
+            quantity: 10,
+            unit_price: 1,
+            total: 10,
+            in_stock: 100,
+            sources: 1,
+            allocations: [
+              { provider: 'newark', sku: ' 98K7338 ', quantity: 10, unit_price: 1, total: 10, packaging: ' Cut tape ' },
+              { provider: 'unknown_vendor', sku: 'X', quantity: 5, unit_price: 1, total: 5 },
+              { provider: 'digikey', sku: 'Y', quantity: 0, unit_price: 1, total: 0 },
+              null,
+            ],
+          },
+          notes: [],
+        },
+      ],
+    })!
+    expect(normalized.lines[0].buy?.allocations).toEqual([
+      { provider: 'newark', sku: '98K7338', quantity: 10, unit_price: 1, total: 10, packaging: 'Cut tape' },
+    ])
   })
 
   it('rejects things that are not plans', () => {

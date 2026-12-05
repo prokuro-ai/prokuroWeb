@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { supplierLinkKeyword, supplierSearchUrl, SUPPLIER_LINK_LABEL } from '@/lib/supplierLink'
+import {
+  supplierDisplayName,
+  supplierLinkKeyword,
+  supplierSearchUrl,
+  SUPPLIER_LINK_LABEL,
+} from '@/lib/supplierLink'
 
 describe('supplierSearchUrl', () => {
   it('returns null for blank or whitespace', () => {
@@ -16,6 +21,21 @@ describe('supplierSearchUrl', () => {
     )
     expect(supplierSearchUrl('A/B#1')).toBe(
       'https://www.digikey.com/en/products/result?keywords=A%2FB%231',
+    )
+  })
+
+  it('builds provider-specific URLs and display names for Digi-Key, Mouser, and Newark', () => {
+    expect(supplierDisplayName('digikey')).toBe('Digi-Key')
+    expect(supplierDisplayName('mouser')).toBe('Mouser')
+    expect(supplierDisplayName('newark')).toBe('Newark')
+    expect(supplierSearchUrl('490-1318-1-ND', 'digikey')).toBe(
+      'https://www.digikey.com/en/products/result?keywords=490-1318-1-ND',
+    )
+    expect(supplierSearchUrl('595-TPS62840DLCR', 'mouser')).toBe(
+      'https://www.mouser.com/c/?q=595-TPS62840DLCR',
+    )
+    expect(supplierSearchUrl('98K7338', 'newark')).toBe(
+      'https://www.newark.com/search?st=98K7338',
     )
   })
 })

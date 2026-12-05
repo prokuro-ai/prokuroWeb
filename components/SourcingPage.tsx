@@ -48,8 +48,11 @@ import {
   planMatchesCart,
   plannedTotal,
   runRequest,
+  supplierCartCsv,
+  supplierCartFilename,
   swappedInCart,
   type StoredPlan,
+  type SupplierCart,
 } from '@/lib/sourcingPlan'
 import type { PartSuggestion, QuoteResponse, SourcingRun } from '@/lib/types'
 
@@ -57,15 +60,29 @@ function cartSignature(cart: CartLine[]): string {
   return `${cart.map((line) => `${line.key}:${line.quantity}:${line.fit ?? ''}`).join(',')}`
 }
 
-function downloadCsv(csv: string) {
+function downloadCsv(csv: string, filename = `prokuro-sourcing-plan-${new Date().toISOString().slice(0, 10)}.csv`) {
   const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = `prokuro-sourcing-plan-${new Date().toISOString().slice(0, 10)}.csv`
+  link.download = filename
   document.body.appendChild(link)
   link.click()
   link.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function downloadSupplierCart(cart: SupplierCart) {
+  downloadCsv(supplierCartCsv(cart), supplierCartFilename(cart.provider))
+}
+
+function downloadAllSupplierCarts(carts: SupplierCart[]) {
+  carts.forEach((cart, index) => {
+    if (index === 0) {
+      downloadSupplierCart(cart)
+    } else {
+      window.setTimeout(() => downloadSupplierCart(cart), index * 120)
+    }
+  })
 }
 
 function readDismissed(): Set<string> {
@@ -354,6 +371,8 @@ export default function SourcingPage() {
                 }
                 onApply={applySourcingPlan}
                 onDownload={() => plan && downloadCsv(planCsv(plan, activeSwaps))}
+                onDownloadSupplier={downloadSupplierCart}
+                onDownloadAllSuppliers={downloadAllSupplierCarts}
                 onDismiss={closePlan}
               />
             </div>

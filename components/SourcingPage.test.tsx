@@ -252,6 +252,150 @@ describe('SourcingPage sourcing plan', () => {
     click.mockRestore()
   })
 
+  it('exports one CSV per supplier, supports Download all, and updates when swaps toggle', async () => {
+    const MULTI_SUPPLIER_PLAN: SourcingPlan = {
+      currency: 'USD',
+      total: 46,
+      saved: 1.5,
+      counts: {
+        ready: 2,
+        short: 0,
+        out_of_stock: 1,
+        no_price: 0,
+        not_found: 0,
+        ambiguous: 0,
+        unchecked: 0,
+        invalid: 0,
+        does_not_fit: 0,
+        swaps: 1,
+      },
+      sources_checked: 2,
+      lines: [
+        {
+          mpn: 'A1',
+          requested: 10,
+          status: 'ready',
+          buy: {
+            mpn: 'A1',
+            quantity: 10,
+            unit_price: 1,
+            total: 10,
+            in_stock: 1000,
+            sources: 1,
+            packaging: 'Cut tape',
+            allocations: [
+              { provider: 'digikey', sku: '490-A1-ND', quantity: 10, unit_price: 1, total: 10, packaging: 'Cut tape' },
+            ],
+          },
+          notes: [],
+          manufacturer: 'Acme',
+          description: 'Regulator',
+        },
+        {
+          mpn: 'C3',
+          requested: 100,
+          status: 'ready',
+          buy: {
+            mpn: 'C3',
+            quantity: 100,
+            unit_price: 0.36,
+            total: 36,
+            in_stock: 120,
+            sources: 2,
+            allocations: [
+              { provider: 'newark', sku: '98K7338', quantity: 60, unit_price: 0.3, total: 18, packaging: 'Cut tape' },
+              { provider: 'digikey', sku: '490-C3-ND', quantity: 40, unit_price: 0.45, total: 18, packaging: 'Cut tape' },
+            ],
+          },
+          notes: [{ kind: 'split', sources: 2 }],
+          manufacturer: 'Yageo',
+          description: '10k Resistor',
+        },
+        {
+          mpn: 'B2',
+          requested: 5,
+          status: 'out_of_stock',
+          notes: [{ kind: 'shortfall', available: 0, missing: 5 }],
+          alternate: {
+            mpn: 'B2-ALT',
+            approved: true,
+            reason: 'replaces_unavailable',
+            buy: {
+              mpn: 'B2-ALT',
+              quantity: 5,
+              unit_price: 2,
+              total: 10,
+              in_stock: 200,
+              sources: 1,
+              packaging: 'Tube',
+              allocations: [
+                { provider: 'mouser', sku: '595-B2ALT', quantity: 5, unit_price: 2, total: 10, packaging: 'Tube' },
+              ],
+            },
+            manufacturer: 'TI',
+          },
+        },
+      ],
+    }
+
+    seedCart()
+    start.mockResolvedValue(run('running'))
+    get.mockResolvedValue(run('done', MULTI_SUPPLIER_PLAN))
+
+    const downloads: { filename: string; blob: Blob }[] = []
+    let latestBlob: Blob | null = null
+    const createObjectURL = vi.fn((blob: Blob) => {
+      latestBlob = blob
+      return `blob:plan-${downloads.length}`
+    })
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      if (latestBlob) downloads.push({ filename: this.download, blob: latestBlob })
+    })
+    const readBlob = (blob: Blob) =>
+      new Promise<string>((resolve) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result))
+        reader.readAsText(blob)
+      })
+
+    const user = userEvent.setup()
+    render(<SourcingPage />)
+    await user.click(await screen.findByRole('button', { name: /Source this cart/ }))
+    const planRegion = await screen.findByRole('region', { name: 'Sourcing plan' })
+
+    expect(within(planRegion).getByText('Export carts by supplier')).toBeInTheDocument()
+    expect(within(planRegion).getByText(/2 supplier CSVs · 1 unavailable omitted/)).toBeInTheDocument()
+    expect(within(planRegion).getByText('2 lines · 50 pcs · $28.00')).toBeInTheDocument()
+    expect(within(planRegion).getByText('1 line · 60 pcs · $18.00')).toBeInTheDocument()
+    expect(within(planRegion).getByText('Newark (60) + Digi-Key (40)')).toBeInTheDocument()
+
+    await user.click(within(planRegion).getByRole('button', { name: 'Export Newark cart CSV' }))
+    expect(downloads).toHaveLength(1)
+    expect(downloads[0].filename).toMatch(/^prokuro-cart-newark-\d{4}-\d{2}-\d{2}\.csv$/)
+    const newarkCsv = await readBlob(downloads[0].blob)
+    expect(newarkCsv).toContain('Supplier,Supplier SKU,Manufacturer Part Number')
+    expect(newarkCsv).toContain('Newark,98K7338,C3,Yageo,10k Resistor,60,Cut tape,0.30000,18.00,USD,Split order (60 of 100 pcs),https://www.newark.com/search?st=98K7338')
+    expect(newarkCsv).not.toContain('490-A1-ND')
+
+    await user.click(within(planRegion).getByRole('button', { name: 'Use B2-ALT' }))
+    expect(within(planRegion).getByText('3 supplier CSVs')).toBeInTheDocument()
+    expect(within(planRegion).getByText('1 line · 5 pcs · $10.00')).toBeInTheDocument()
+
+    downloads.length = 0
+    await user.click(within(planRegion).getByRole('button', { name: /Download all \(3 CSVs\)/ }))
+    await waitFor(() => expect(downloads).toHaveLength(3))
+    expect(downloads.map((d) => d.filename.replace(/-\d{4}-\d{2}-\d{2}\.csv$/, ''))).toEqual([
+      'prokuro-cart-digikey',
+      'prokuro-cart-newark',
+      'prokuro-cart-mouser',
+    ])
+    const mouserCsv = await readBlob(downloads[2].blob)
+    expect(mouserCsv).toContain('Mouser,595-B2ALT,B2-ALT,TI,,5,Tube,2.00000,10.00,USD,Swapped in for B2,https://www.mouser.com/c/?q=595-B2ALT')
+
+    click.mockRestore()
+  })
+
   it('shows only the lines that need a look, and back', async () => {
     seedCart()
     start.mockResolvedValue(run('running'))
