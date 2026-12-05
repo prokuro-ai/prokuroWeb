@@ -236,4 +236,186 @@ describe('PartsCatalog', () => {
     const headers = screen.getAllByRole('columnheader')
     expect(headers.at(-1)?.className).toMatch(/w-\[13rem\]/)
   })
+
+  it('supports independent per-board multipliers, sums shared parts, and preserves mixed values on toolbar blur', async () => {
+    const threeBoards: Board[] = [
+      ...BOARDS,
+      {
+        id: 'b3',
+        name: 'Power',
+        lines: [
+          line({ row_index: 0, mpn: 'GRM155R61A104KA01D', refdes: 'C9', quantity: 5 }),
+          line({ row_index: 1, mpn: 'TPS62840DLCR', quantity: 1 }),
+        ],
+      },
+    ]
+    const onAdd = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <PartsCatalog
+        boards={threeBoards}
+        catalog={buildCatalog(threeBoards)}
+        cart={[]}
+        loading={false}
+        error={null}
+        failed={0}
+        onAdd={onAdd}
+      />,
+    )
+
+    await user.click(screen.getByRole('button', { name: /^Board: All boards/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Controller/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Power/ }))
+    await user.keyboard('{Escape}')
+
+    expect(screen.getByLabelText('Builds for Controller')).toHaveValue('1')
+    expect(screen.getByLabelText('Builds for Power')).toHaveValue('1')
+    expect(screen.queryByLabelText('Builds for Sensor')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Increase builds for Controller' }))
+    const powerInput = screen.getByLabelText('Builds for Power')
+    await user.clear(powerInput)
+    await user.type(powerInput, '5')
+
+    expect(screen.getByLabelText('Builds for Controller')).toHaveValue('2')
+    expect(powerInput).toHaveValue('5')
+
+    const toolbarBuilds = screen.getByLabelText('Builds') as HTMLInputElement
+    expect(toolbarBuilds.value).toBe('')
+    expect(toolbarBuilds.placeholder).toBe('—')
+    await user.click(toolbarBuilds)
+    await user.tab()
+    expect(screen.getByLabelText('Builds for Controller')).toHaveValue('2')
+    expect(screen.getByLabelText('Builds for Power')).toHaveValue('5')
+
+    expect(screen.getByLabelText('Quantity of LM7805CT')).toHaveValue('4')
+    expect(screen.getByLabelText('Quantity of GRM155R61A104KA01D')).toHaveValue('31')
+    expect(screen.getByLabelText('Quantity of TPS62840DLCR')).toHaveValue('5')
+
+    const sharedRow = screen.getByLabelText('Quantity of GRM155R61A104KA01D').closest('tr') as HTMLElement
+    await user.click(within(sharedRow).getByRole('button', { name: 'Add' }))
+    expect(onAdd).toHaveBeenLastCalledWith([expect.objectContaining({ mpn: 'GRM155R61A104KA01D', quantity: 31 })])
+
+    await user.click(screen.getByRole('button', { name: 'Add 7 builds' }))
+    expect(onAdd).toHaveBeenLastCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ mpn: 'LM7805CT', quantity: 4 }),
+        expect.objectContaining({ mpn: 'GRM155R61A104KA01D', quantity: 31 }),
+        expect.objectContaining({ mpn: 'TPS62840DLCR', quantity: 5 }),
+      ]),
+    )
+    expect(onAdd.mock.calls.at(-1)?.[0].map((l: { mpn: string }) => l.mpn)).not.toContain('BME280')
+  })
+
+  it('updates only active boards from the toolbar Builds stepper, preserves unselected boards, and resets cleanly', async () => {
+    const threeBoards: Board[] = [
+      ...BOARDS,
+      {
+        id: 'b3',
+        name: 'Power',
+        lines: [line({ row_index: 0, mpn: 'TPS62840DLCR', quantity: 2 })],
+      },
+    ]
+    const user = userEvent.setup()
+    render(
+      <PartsCatalog
+        boards={threeBoards}
+        catalog={buildCatalog(threeBoards)}
+        cart={[]}
+        loading={false}
+        error={null}
+        failed={0}
+        onAdd={vi.fn()}
+      />,
+    )
+
+    const sensorInput = screen.getByLabelText('Builds for Sensor')
+    await user.clear(sensorInput)
+    await user.type(sensorInput, '4')
+
+    await user.click(screen.getByRole('button', { name: /^Board: All boards/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Controller/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Power/ }))
+    await user.keyboard('{Escape}')
+
+    const toolbarBuilds = screen.getByLabelText('Builds')
+    await user.clear(toolbarBuilds)
+    await user.type(toolbarBuilds, '3')
+    expect(screen.getByLabelText('Builds for Controller')).toHaveValue('3')
+    expect(screen.getByLabelText('Builds for Power')).toHaveValue('3')
+    expect(screen.getByRole('button', { name: 'Add 6 builds' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^Board: 2 boards/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /All boards/ }))
+    expect(screen.getByLabelText('Builds for Sensor')).toHaveValue('4')
+    expect(screen.getByLabelText('Builds for Controller')).toHaveValue('3')
+    expect(screen.getByLabelText('Builds for Power')).toHaveValue('3')
+    expect(screen.getByRole('button', { name: 'Add 10 builds' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(screen.getByLabelText('Builds')).toHaveValue('1')
+    expect(screen.getByLabelText('Builds for Sensor')).toHaveValue('1')
+    expect(screen.getByLabelText('Builds for Controller')).toHaveValue('1')
+    expect(screen.getByLabelText('Builds for Power')).toHaveValue('1')
+    expect(screen.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add all' })).toBeInTheDocument()
+  })
+
+  it('hides the per-board strip for a single board, retains its multiplier when adding another board, and normalizes blank/zero inputs on blur', async () => {
+    const { onAdd, user } = setup()
+
+    await user.click(screen.getByRole('button', { name: /^Board: All boards/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Controller/ }))
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByText('Builds per board')).not.toBeInTheDocument()
+    const toolbarBuilds = screen.getByLabelText('Builds')
+    await user.clear(toolbarBuilds)
+    await user.type(toolbarBuilds, '3')
+    expect(screen.getByRole('button', { name: 'Add 3 builds' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add 3 builds' }))
+    expect(onAdd).toHaveBeenLastCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ mpn: 'LM7805CT', quantity: 6 }),
+        expect.objectContaining({ mpn: 'GRM155R61A104KA01D', quantity: 9 }),
+      ]),
+    )
+
+    await user.click(screen.getByRole('button', { name: /^Board: Controller/ }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: /Sensor/ }))
+    await user.keyboard('{Escape}')
+
+    expect(screen.getByText('Builds per board')).toBeInTheDocument()
+    const controllerBuilds = screen.getByLabelText('Builds for Controller')
+    expect(controllerBuilds).toHaveValue('3')
+    expect(screen.getByLabelText('Builds for Sensor')).toHaveValue('1')
+
+    await user.clear(controllerBuilds)
+    expect(screen.getByLabelText('Quantity of LM7805CT')).toHaveValue('2')
+    await user.tab()
+    expect(controllerBuilds).toHaveValue('1')
+
+    await user.clear(controllerBuilds)
+    await user.type(controllerBuilds, '0')
+    expect(screen.getByLabelText('Quantity of LM7805CT')).toHaveValue('2')
+    await user.tab()
+    expect(controllerBuilds).toHaveValue('1')
+  })
+
+  it('never shows the per-board strip when only one board exists', () => {
+    const oneBoard = [BOARDS[0]]
+    render(
+      <PartsCatalog
+        boards={oneBoard}
+        catalog={buildCatalog(oneBoard)}
+        cart={[]}
+        loading={false}
+        error={null}
+        failed={0}
+        onAdd={vi.fn()}
+      />,
+    )
+    expect(screen.queryByText('Builds per board')).not.toBeInTheDocument()
+  })
 })
