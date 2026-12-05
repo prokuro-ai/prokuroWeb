@@ -23,11 +23,15 @@ import {
   sortLines,
   STATUS_META,
   statusHint,
+  supplierCarts,
   swapCaution,
   swapText,
+  unbuyableLineCount,
+  type SupplierCart,
   type Tone,
 } from '@/lib/sourcingPlan'
-import type { SourcingPlan, SourcingPlanLine, SourcingStage } from '@/lib/types'
+import { supplierDisplayName } from '@/lib/supplierLink'
+import type { SourcingBuy, SourcingPlan, SourcingPlanLine, SourcingStage } from '@/lib/types'
 
 const STAGES: { stage: SourcingStage; label: string }[] = [
   { stage: 'pricing', label: 'Pricing every line' },
@@ -82,6 +86,8 @@ export default function SourcingPlanPanel({
   onToggleSwap,
   onApply,
   onDownload,
+  onDownloadSupplier,
+  onDownloadAllSuppliers,
   onDismiss,
 }: {
   phase: RunPhase
@@ -101,6 +107,8 @@ export default function SourcingPlanPanel({
   onToggleSwap: (key: string) => void
   onApply: () => void
   onDownload: () => void
+  onDownloadSupplier?: (cart: SupplierCart) => void
+  onDownloadAllSuppliers?: (carts: SupplierCart[]) => void
   onDismiss: () => void
 }) {
   const working = phase.kind === 'starting' || phase.kind === 'running'
@@ -174,6 +182,8 @@ export default function SourcingPlanPanel({
           onRun={onRun}
           onToggleSwap={onToggleSwap}
           onApply={onApply}
+          onDownloadSupplier={onDownloadSupplier}
+          onDownloadAllSuppliers={onDownloadAllSuppliers}
         />
       ) : null}
     </section>
@@ -359,6 +369,8 @@ function PlanBody({
   onRun,
   onToggleSwap,
   onApply,
+  onDownloadSupplier,
+  onDownloadAllSuppliers,
 }: {
   plan: SourcingPlan
   current: boolean
@@ -370,17 +382,28 @@ function PlanBody({
   onRun: () => void
   onToggleSwap: (key: string) => void
   onApply: () => void
+  onDownloadSupplier?: (cart: SupplierCart) => void
+  onDownloadAllSuppliers?: (carts: SupplierCart[]) => void
 }) {
   const reduce = useReducedMotion()
   const [onlyAttention, setOnlyAttention] = useState(false)
   const [showAll, setShowAll] = useState(false)
+  const [downloaded, setDownloaded] = useState<string | null>(null)
   const sorted = useMemo(() => sortLines(plan.lines), [plan])
+  const carts = useMemo(() => supplierCarts(plan, swaps), [plan, swaps])
+  const omitted = useMemo(() => unbuyableLineCount(plan, swaps), [plan, swaps])
   const total = plannedTotal(plan, swaps)
   const saved = plannedSavings(plan, swaps)
   const covered = (line: SourcingPlanLine) =>
     line.status === 'ready' || (!!line.alternate && swaps.has(partKey(line.mpn)))
   const ready = plan.lines.filter(covered).length
   const attention = plan.lines.length - ready
+
+  useEffect(() => {
+    if (!downloaded) return
+    const id = window.setTimeout(() => setDownloaded(null), 2000)
+    return () => window.clearTimeout(id)
+  }, [downloaded])
 
   const filtering = onlyAttention && attention > 0 && ready > 0
   const visible = filtering ? sorted.filter((line) => !covered(line)) : sorted
@@ -423,6 +446,83 @@ function PlanBody({
           </button>
         ) : null}
       </div>
+
+      {carts.length > 0 && onDownloadSupplier ? (
+        <div
+          aria-label="Supplier cart exports"
+          className="border-t border-mk-line bg-mk-raised/35 px-4 py-3 sm:px-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[12px] font-semibold text-mk-ink">Export carts by supplier</p>
+              <p className="text-[12px] text-mk-ink-subtle">
+                {carts.length === 1 ? '1 supplier CSV' : `${carts.length} supplier CSVs`}
+                {omitted > 0 ? ` · ${omitted} unavailable omitted (in full CSV)` : ''}
+              </p>
+            </div>
+            {carts.length > 1 && onDownloadAllSuppliers ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onDownloadAllSuppliers(carts)
+                  setDownloaded('all')
+                }}
+                className={`${appToolbarBtn} min-h-8 shrink-0 px-2.5 py-1 text-[12px]`}
+              >
+                {downloaded === 'all' ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-mk-green" aria-hidden />
+                    Downloaded {carts.length} CSVs
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-3.5 w-3.5" aria-hidden />
+                    Download all ({carts.length} CSVs)
+                  </>
+                )}
+              </button>
+            ) : null}
+          </div>
+
+          <ul className="mt-2.5 max-h-56 space-y-1.5 overflow-y-auto">
+            {carts.map((cart) => (
+              <li
+                key={cart.provider}
+                className="flex items-center justify-between gap-3 rounded-[8px] border border-mk-line bg-mk-bg px-3 py-2"
+              >
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                  <p className="text-[13px] font-medium text-mk-ink">{cart.label}</p>
+                  <p className="text-[12px] tabular-nums text-mk-ink-muted">
+                    {cart.lines.length.toLocaleString()} {cart.lines.length === 1 ? 'line' : 'lines'} ·{' '}
+                    {cart.totalPieces.toLocaleString()} pcs · {money(cart.total, cart.currency)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDownloadSupplier(cart)
+                    setDownloaded(cart.provider)
+                  }}
+                  aria-label={`Export ${cart.label} cart CSV`}
+                  className={`${appToolbarBtn} min-h-8 shrink-0 px-2.5 py-1 text-[12px]`}
+                >
+                  {downloaded === cart.provider ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-mk-green" aria-hidden />
+                      Downloaded
+                    </>
+                  ) : (
+                    <>
+                      <Download className="h-3.5 w-3.5" aria-hidden />
+                      Export CSV
+                    </>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="hidden grid-cols-[minmax(0,1fr)_4.5rem_6.5rem_6rem_6.5rem] gap-x-4 border-y border-mk-line bg-mk-raised/50 px-5 py-2 text-[12px] font-medium text-mk-ink-subtle sm:grid">
         <span>Part</span>
@@ -508,6 +608,13 @@ function planSummary(lines: number, ready: number, saved: number, currency: stri
   return saved >= 0.005 ? `${coverage} Planning saved ${money(saved, currency)}.` : coverage
 }
 
+function allocationLabel(buy: SourcingBuy | null): string | null {
+  const allocations = buy?.allocations
+  if (!allocations || allocations.length === 0) return null
+  if (allocations.length === 1) return supplierDisplayName(allocations[0].provider)
+  return allocations.map((alloc) => `${supplierDisplayName(alloc.provider)} (${alloc.quantity.toLocaleString()})`).join(' + ')
+}
+
 function PlanRow({
   line,
   currency,
@@ -528,6 +635,7 @@ function PlanRow({
   const active = swapped && alternate ? alternate : null
   const caution = alternate && !active ? swapCaution(alternate) : null
   const buy = active ? active.buy : (line.buy ?? null)
+  const supplierLabel = allocationLabel(buy)
   const listedAs =
     buy && !active && partKey(buy.mpn) !== partKey(line.mpn) && !line.notes.some((note) => note.kind === 'matched_as')
       ? buy.mpn
@@ -566,6 +674,7 @@ function PlanRow({
           <p className="mt-0.5 text-[12px] tabular-nums text-mk-ink-muted sm:hidden">
             Need {line.requested.toLocaleString()}
             {buy ? ` · buy ${buy.quantity.toLocaleString()} at ${money(buy.unit_price, currency)}` : ''}
+            {supplierLabel ? ` · ${supplierLabel}` : ''}
           </p>
         </div>
         <span className="hidden text-right text-[13px] tabular-nums text-mk-ink-muted sm:block">
@@ -579,6 +688,11 @@ function PlanRow({
               </span>
               {buy.packaging ? (
                 <span className="block truncate text-[11px] text-mk-ink-subtle">{buy.packaging}</span>
+              ) : null}
+              {supplierLabel ? (
+                <span className="block truncate text-[11px] font-medium text-mk-accent" title={supplierLabel}>
+                  {supplierLabel}
+                </span>
               ) : null}
             </>
           ) : (
