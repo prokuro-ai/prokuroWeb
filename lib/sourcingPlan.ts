@@ -8,9 +8,11 @@ import {
 } from '@/lib/cart'
 import { briefAlternate } from '@/lib/decision'
 import { money } from '@/lib/purchaseDisplay'
-import { supplierSearchUrl } from '@/lib/supplierLink'
+import { supplierDisplayName, supplierSearchUrl } from '@/lib/supplierLink'
 import type {
   PartLifecycle,
+  PurchaseProviderId,
+  SourcingAllocation,
   SourcingAlternate,
   SourcingBuy,
   SourcingLineStatus,
@@ -433,6 +435,7 @@ export function planCsv(plan: SourcingPlan, swaps: ReadonlySet<string>): string 
     const swap = line.alternate && swaps.has(partKey(line.mpn)) ? line.alternate : null
     const buy = swap ? swap.buy : line.buy
     const mpn = swap ? swap.mpn : (buy?.mpn ?? line.mpn)
+    const primaryAlloc = buy?.allocations?.[0]
     const notes = swap
       ? [`Swapped in for ${line.mpn}`]
       : [
@@ -451,9 +454,148 @@ export function planCsv(plan: SourcingPlan, swaps: ReadonlySet<string>): string 
       buy ? plan.currency : null,
       swap ? 'Ready (swap)' : STATUS_META[line.status].label,
       notes.join('; '),
-      supplierSearchUrl(mpn),
+      primaryAlloc ? supplierSearchUrl(primaryAlloc.sku ?? mpn, primaryAlloc.provider) : supplierSearchUrl(mpn),
     ]
   })
+  return [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')
+}
+
+export interface SupplierCartLine {
+  mpn: string
+  sku: string | null
+  manufacturer: string | null
+  description: string | null
+  quantity: number
+  packaging: string | null
+  unit_price: number
+  total: number
+  notes: string[]
+}
+
+export interface SupplierCart {
+  provider: PurchaseProviderId
+  label: string
+  lines: SupplierCartLine[]
+  totalPieces: number
+  total: number
+  currency: string
+}
+
+/** Groups buyable plan lines (including accepted swaps and split allocations) into one cart per supplier. */
+export function supplierCarts(plan: SourcingPlan, swaps: ReadonlySet<string>): SupplierCart[] {
+  const buckets = new Map<PurchaseProviderId, { lines: SupplierCartLine[]; byKey: Map<string, SupplierCartLine> }>()
+  for (const line of plan.lines) {
+    const swap = line.alternate && swaps.has(partKey(line.mpn)) ? line.alternate : null
+    const buy = swap ? swap.buy : line.buy
+    const allocations = buy?.allocations
+    if (!buy || !allocations || allocations.length === 0) continue
+    const mpn = swap ? swap.mpn : (buy.mpn || line.mpn)
+    const manufacturer = swap?.manufacturer ?? line.manufacturer ?? null
+    const description = swap?.description ?? line.description ?? null
+    const isSplit = allocations.length > 1
+    const isPartial = !swap && line.status === 'short'
+
+    for (const alloc of allocations) {
+      if (alloc.quantity < 1) continue
+      let bucket = buckets.get(alloc.provider)
+      if (!bucket) {
+        bucket = { lines: [], byKey: new Map() }
+        buckets.set(alloc.provider, bucket)
+      }
+      const notes: string[] = []
+      if (swap) notes.push(`Swapped in for ${line.mpn}`)
+      if (isSplit) notes.push(`Split order (${pcs(alloc.quantity)} of ${pcs(buy.quantity)} pcs)`)
+      if (isPartial) notes.push(`Partial stock (${pcs(buy.quantity)} of ${pcs(line.requested)} requested)`)
+
+      const sku = alloc.sku?.trim() || null
+      const mergeKey = `${partKey(mpn)}::${(sku ?? '').toUpperCase()}`
+      const existing = bucket.byKey.get(mergeKey)
+      if (existing) {
+        existing.quantity += alloc.quantity
+        existing.total += alloc.total
+        existing.unit_price = existing.quantity > 0 ? existing.total / existing.quantity : 0
+        if (!existing.manufacturer && manufacturer) existing.manufacturer = manufacturer
+        if (!existing.description && description) existing.description = description
+        if (!existing.packaging && alloc.packaging) existing.packaging = alloc.packaging
+        for (const note of notes) {
+          if (!existing.notes.includes(note)) existing.notes.push(note)
+        }
+      } else {
+        const entry: SupplierCartLine = {
+          mpn,
+          sku,
+          manufacturer,
+          description,
+          quantity: alloc.quantity,
+          packaging: alloc.packaging ?? null,
+          unit_price: alloc.unit_price,
+          total: alloc.total,
+          notes,
+        }
+        bucket.lines.push(entry)
+        bucket.byKey.set(mergeKey, entry)
+      }
+    }
+  }
+
+  return [...buckets.entries()]
+    .map(([provider, bucket]) => ({
+      provider,
+      label: supplierDisplayName(provider),
+      lines: bucket.lines,
+      totalPieces: bucket.lines.reduce((sum, item) => sum + item.quantity, 0),
+      total: bucket.lines.reduce((sum, item) => sum + item.total, 0),
+      currency: plan.currency,
+    }))
+    .sort((a, b) => b.total - a.total || a.label.localeCompare(b.label))
+}
+
+/** Count of lines that cannot be ordered (no active buy after accepted swaps). */
+export function unbuyableLineCount(plan: SourcingPlan, swaps: ReadonlySet<string>): number {
+  let count = 0
+  for (const line of plan.lines) {
+    const swap = line.alternate && swaps.has(partKey(line.mpn)) ? line.alternate : null
+    if (!(swap ? swap.buy : line.buy)) count += 1
+  }
+  return count
+}
+
+export function supplierCartFilename(
+  provider: PurchaseProviderId,
+  date = new Date().toISOString().slice(0, 10),
+): string {
+  return `prokuro-cart-${provider}-${date}.csv`
+}
+
+export function supplierCartCsv(cart: SupplierCart): string {
+  const header = [
+    'Supplier',
+    'Supplier SKU',
+    'Manufacturer Part Number',
+    'Manufacturer',
+    'Description',
+    'Quantity',
+    'Packaging',
+    'Unit price',
+    'Line total',
+    'Currency',
+    'Notes',
+    'Supplier link',
+  ]
+  const rows = cart.lines.map((line) => [
+    cart.label,
+    line.sku,
+    line.mpn,
+    line.manufacturer,
+    line.description,
+    line.quantity,
+    line.packaging,
+    line.unit_price.toFixed(5),
+    line.total.toFixed(2),
+    cart.currency,
+    line.notes.join('; '),
+    supplierSearchUrl(line.sku ?? line.mpn, cart.provider),
+  ])
   return [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')
 }
 
@@ -509,10 +651,30 @@ function validNote(value: unknown): value is SourcingNote {
   return true
 }
 
+const PROVIDERS: ReadonlySet<string> = new Set<PurchaseProviderId>(['digikey', 'mouser', 'newark'])
+
+function normalizeAllocation(value: unknown): SourcingAllocation | null {
+  const alloc = record(value)
+  if (!alloc || typeof alloc.provider !== 'string' || !PROVIDERS.has(alloc.provider)) return null
+  const quantity = Math.max(0, Math.round(finite(alloc.quantity)))
+  if (quantity < 1) return null
+  return {
+    provider: alloc.provider as PurchaseProviderId,
+    sku: text(alloc.sku)?.trim() ?? null,
+    quantity,
+    unit_price: finite(alloc.unit_price),
+    total: finite(alloc.total),
+    packaging: text(alloc.packaging)?.trim() ?? null,
+  }
+}
+
 function normalizeBuy(value: unknown): SourcingBuy | null {
   const buy = record(value)
   const mpn = text(buy?.mpn)
   if (!buy || !mpn) return null
+  const allocations = Array.isArray(buy.allocations)
+    ? buy.allocations.map(normalizeAllocation).filter((item): item is SourcingAllocation => item !== null)
+    : []
   return {
     mpn,
     quantity: Math.max(0, Math.round(finite(buy.quantity))),
@@ -521,6 +683,7 @@ function normalizeBuy(value: unknown): SourcingBuy | null {
     in_stock: Math.max(0, finite(buy.in_stock)),
     sources: Math.max(0, finite(buy.sources)),
     packaging: text(buy.packaging),
+    ...(allocations.length > 0 ? { allocations } : {}),
   }
 }
 

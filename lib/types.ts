@@ -385,6 +385,15 @@ export type SourcingNote =
   | { kind: 'no_fit'; asked: string }
   | { kind: 'package_unpublished'; asked: string }
 
+export interface SourcingAllocation {
+  provider: PurchaseProviderId
+  sku?: string | null
+  quantity: number
+  unit_price: number
+  total: number
+  packaging?: string | null
+}
+
 export interface SourcingBuy {
   mpn: string
   quantity: number
@@ -393,6 +402,7 @@ export interface SourcingBuy {
   in_stock: number
   sources: number
   packaging?: string | null
+  allocations?: SourcingAllocation[]
 }
 
 export interface SourcingAlternate {
