@@ -40,9 +40,18 @@ function usedOn(part: CatalogPart, selected: ReadonlySet<string>): string {
   return names.length === 1 ? names[0] : `${names.length} boards`
 }
 
-function defaultQty(part: CatalogPart, selected: ReadonlySet<string>, builds: number): number {
+function parseBuildCount(raw: string | undefined): number {
+  const parsed = Number.parseInt(raw ?? '', 10)
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1
+}
+
+function defaultQty(
+  part: CatalogPart,
+  selected: ReadonlySet<string>,
+  countFor: (bomId: string) => number,
+): number {
   const uses = selected.size === 0 ? part.uses : part.uses.filter((use) => selected.has(use.bomId))
-  return Math.max(1, uses.reduce((sum, use) => sum + use.quantity, 0) * builds)
+  return Math.max(1, uses.reduce((sum, use) => sum + use.quantity * countFor(use.bomId), 0))
 }
 
 export default function PartsCatalog({
@@ -63,13 +72,13 @@ export default function PartsCatalog({
   onAdd: (lines: CartLine[]) => void
 }) {
   const [selectedBoardIds, setSelectedBoardIds] = useState<string[]>([])
-  const [builds, setBuilds] = useState('1')
+  const [boardBuilds, setBoardBuilds] = useState<Record<string, string>>({})
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({})
   const listRef = useRef<HTMLDivElement>(null)
 
-  const buildCount = Math.max(1, Number.parseInt(builds, 10) || 1)
+  const buildCountFor = (boardId: string) => parseBuildCount(boardBuilds[boardId])
   const inCart = useMemo(() => new Map(cart.map((line) => [line.key, line.quantity])), [cart])
   const validBoardIds = useMemo(() => new Set(boards.map((candidate) => candidate.id)), [boards])
   const activeSelectedIds = useMemo(
@@ -81,6 +90,51 @@ export default function PartsCatalog({
     () => (selectedIdSet.size === 0 ? boards : boards.filter((candidate) => selectedIdSet.has(candidate.id))),
     [boards, selectedIdSet],
   )
+  const firstActiveRaw = activeBoards.length > 0 ? (boardBuilds[activeBoards[0].id] ?? '1') : '1'
+  const allActiveSame = activeBoards.every((board) => (boardBuilds[board.id] ?? '1') === firstActiveRaw)
+  const sharedBuildsValue = allActiveSame ? firstActiveRaw : ''
+  const totalBuilds = activeBoards.reduce((sum, board) => sum + buildCountFor(board.id), 0)
+  const anyCustomBuild = activeBoards.some((board) => buildCountFor(board.id) !== 1)
+
+  function setBoardBuild(boardId: string, value: string) {
+    setBoardBuilds((current) => ({ ...current, [boardId]: value }))
+  }
+
+  function normalizeBoardBuild(boardId: string) {
+    setBoardBuilds((current) => {
+      const normalized = String(parseBuildCount(current[boardId]))
+      if ((current[boardId] ?? '1') === normalized) return current
+      return { ...current, [boardId]: normalized }
+    })
+  }
+
+  function setAllActiveBuilds(value: string) {
+    setBoardBuilds((current) => {
+      const next = { ...current }
+      for (const board of activeBoards) next[board.id] = value
+      return next
+    })
+  }
+
+  function normalizeActiveBuilds() {
+    if (!allActiveSame) return
+    setBoardBuilds((current) => {
+      let changed = false
+      const next = { ...current }
+      for (const board of activeBoards) {
+        const normalized = String(parseBuildCount(current[board.id]))
+        if ((current[board.id] ?? '1') !== normalized) {
+          next[board.id] = normalized
+          changed = true
+        }
+      }
+      return changed ? next : current
+    })
+  }
+
+  function resetActiveBuilds() {
+    setAllActiveBuilds('1')
+  }
   const partCountLabel = (count: number) => `${count.toLocaleString()} ${count === 1 ? 'part' : 'parts'}`
   const boardOptions = useMemo<BoardOption[]>(
     () =>
@@ -129,7 +183,7 @@ export default function PartsCatalog({
 
   function addPart(part: CatalogPart) {
     const draft = Number.parseInt(qtyDrafts[part.key] ?? '', 10)
-    const quantity = Number.isFinite(draft) && draft > 0 ? draft : defaultQty(part, selectedIdSet, buildCount)
+    const quantity = Number.isFinite(draft) && draft > 0 ? draft : defaultQty(part, selectedIdSet, buildCountFor)
     onAdd([cartLineFrom(part, quantity)])
     setQtyDrafts((current) => {
       const next = { ...current }
@@ -138,8 +192,9 @@ export default function PartsCatalog({
     })
   }
 
-  const addButtonLabel =
-    selectedIdSet.size === 0
+  const addButtonLabel = anyCustomBuild
+    ? `Add ${totalBuilds.toLocaleString()} builds`
+    : selectedIdSet.size === 0
       ? 'Add all'
       : selectedIdSet.size === 1
         ? 'Add whole board'
@@ -190,12 +245,23 @@ export default function PartsCatalog({
           <div className="flex shrink-0 items-center gap-2">
             <span className="flex shrink-0 items-center gap-2 text-[13px] text-mk-ink-muted">
               Builds
-              <QtyInput label="Builds" value={builds} onChange={setBuilds} />
+              <QtyInput
+                label="Builds"
+                value={sharedBuildsValue}
+                placeholder={allActiveSame ? undefined : '—'}
+                onChange={setAllActiveBuilds}
+                onBlur={normalizeActiveBuilds}
+              />
             </span>
             <button
               type="button"
               onClick={() => {
-                onAdd(activeBoards.reduce((lines, next) => addToCart(lines, boardToCart(next, buildCount)), [] as CartLine[]))
+                onAdd(
+                  activeBoards.reduce(
+                    (lines, next) => addToCart(lines, boardToCart(next, buildCountFor(next.id))),
+                    [] as CartLine[],
+                  ),
+                )
               }}
               className={`${appPrimaryBtn} shrink-0 whitespace-nowrap`}
             >
@@ -204,6 +270,51 @@ export default function PartsCatalog({
           </div>
         ) : null}
       </div>
+
+      {!loading && activeBoards.length > 1 ? (
+        <div
+          aria-label="Builds per board"
+          className="border-b border-mk-line bg-mk-raised/40 px-4 py-2.5 sm:px-5"
+        >
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="text-[12px] font-medium text-mk-ink-subtle">Builds per board</span>
+            {anyCustomBuild ? (
+              <button
+                type="button"
+                onClick={resetActiveBuilds}
+                className="text-[12px] font-medium text-mk-ink-subtle transition-colors hover:text-mk-ink"
+              >
+                Reset
+              </button>
+            ) : null}
+          </div>
+          <div className="max-h-48 space-y-1.5 overflow-y-auto">
+            {activeBoards.map((board) => {
+              const count = buildCountFor(board.id)
+              return (
+                <div
+                  key={board.id}
+                  className={`flex min-w-0 items-center justify-between gap-3 rounded-[8px] border py-1 pl-3 pr-1 transition-colors ${
+                    count > 1
+                      ? 'border-mk-accent/40 bg-mk-accent/[0.04]'
+                      : 'border-mk-line bg-mk-canvas'
+                  }`}
+                >
+                  <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-mk-ink" title={board.name}>
+                    {board.name}
+                  </span>
+                  <QtyInput
+                    label={`Builds for ${board.name}`}
+                    value={boardBuilds[board.id] ?? '1'}
+                    onChange={(value) => setBoardBuild(board.id, value)}
+                    onBlur={() => normalizeBoardBuild(board.id)}
+                  />
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      ) : null}
 
       {error ? <p className="px-5 py-4 text-[13px] text-mk-red">{error}</p> : null}
       {failed > 0 ? (
@@ -286,7 +397,7 @@ export default function PartsCatalog({
                         <div className="flex items-center justify-end gap-2">
                           <QtyInput
                             label={`Quantity of ${part.mpn}`}
-                            value={qtyDrafts[part.key] ?? String(defaultQty(part, selectedIdSet, buildCount))}
+                            value={qtyDrafts[part.key] ?? String(defaultQty(part, selectedIdSet, buildCountFor))}
                             onChange={(value) => setQtyDrafts((current) => ({ ...current, [part.key]: value }))}
                           />
                           <button
