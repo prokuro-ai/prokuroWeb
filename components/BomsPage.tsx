@@ -208,7 +208,7 @@ export default function BomsPage() {
                 return (
                   <div
                     key={bom.id}
-                    className={`relative grid grid-cols-1 items-center gap-2 border-b border-mk-line px-4 py-3 last:border-b-0 mk:gap-3 mk:px-5 ${bomTableCols}`}
+                    className={`relative flex flex-col gap-1.5 border-b border-mk-line px-4 py-3 last:border-b-0 mk:grid mk:items-center mk:gap-3 mk:px-5 ${bomTableCols}`}
                   >
                     {rail ? (
                       <span className="absolute inset-y-0 left-0 w-0.5" style={{ background: rail }} aria-hidden />
@@ -223,30 +223,41 @@ export default function BomsPage() {
                       </span>
                       <span className="mt-0.5 block truncate text-[12px] text-mk-ink-subtle">{bom.filename}</span>
                     </button>
-                    <span className="mk-data text-[13px] text-mk-ink-muted mk:text-right">
-                      {bom.lineCount.toLocaleString()}
-                    </span>
-                    <span
-                      className={`mk-data text-[13px] mk:text-right ${
-                        bom.atRiskCount > 0 ? 'text-mk-red' : 'text-mk-ink-muted'
-                      }`}
-                    >
-                      {bom.atRiskCount}
-                    </span>
-                    <span className={`text-[12px] font-medium ${bandTone(band)}`}>{BOM_BAND_LABEL[band]}</span>
-                    <span className="text-[12px] text-mk-ink-muted">{formatUploadedAt(bom.updatedAt || bom.uploadedAt)}</span>
-                    <div className="flex justify-end">
-                      {canWrite ? (
-                        <DeleteBomButton
-                          bomId={bom.id}
-                          bomName={bom.name}
-                          redirectTo={null}
-                          variant="ghost"
-                          label="Delete"
-                          className="text-[12px] text-mk-ink-subtle hover:text-mk-red"
-                          onDeleted={() => setBoms((prev) => prev.filter((row) => row.id !== bom.id))}
-                        />
-                      ) : null}
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] mk:contents">
+                      <span className="text-mk-ink-muted mk:hidden">
+                        {bom.lineCount.toLocaleString()} parts
+                        <span className="mx-2 text-mk-line-strong" aria-hidden>·</span>
+                        <span className={bom.atRiskCount > 0 ? 'text-mk-red' : undefined}>
+                          {bom.atRiskCount.toLocaleString()} need a call
+                        </span>
+                      </span>
+                      <span className="mk-data hidden text-[13px] text-mk-ink-muted mk:block mk:text-right">
+                        {bom.lineCount.toLocaleString()}
+                      </span>
+                      <span
+                        className={`mk-data hidden text-[13px] mk:block mk:text-right ${
+                          bom.atRiskCount > 0 ? 'text-mk-red' : 'text-mk-ink-muted'
+                        }`}
+                      >
+                        {bom.atRiskCount.toLocaleString()}
+                      </span>
+                      <span className={`font-medium ${bandTone(band)}`}>{BOM_BAND_LABEL[band]}</span>
+                      <span className="text-mk-ink-muted before:mx-2 before:text-mk-line-strong before:content-['·'] mk:before:hidden">
+                        {formatUploadedAt(bom.updatedAt || bom.uploadedAt)}
+                      </span>
+                      <div className="ml-auto flex justify-end mk:ml-0">
+                        {canWrite ? (
+                          <DeleteBomButton
+                            bomId={bom.id}
+                            bomName={bom.name}
+                            redirectTo={null}
+                            variant="ghost"
+                            label="Delete"
+                            className="text-[12px] text-mk-ink-subtle hover:text-mk-red"
+                            onDeleted={() => setBoms((prev) => prev.filter((row) => row.id !== bom.id))}
+                          />
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                 )
