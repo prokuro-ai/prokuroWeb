@@ -1,7 +1,7 @@
 ---
 title: Faster multi-board sourcing and cleaner exports
 date: 2026-12-07
-summary: Plan runs across multiple boards at once, tune spares per part, and export organized supplier files in fewer steps.
+summary: Pick multiple boards from one dropdown, set build counts per board, add lines faster, and export organized supplier files.
 kind: feature
 author: Prokuro
 ---
@@ -12,9 +12,10 @@ We shipped a round of workflow updates to keep multi-board ordering in one place
 
 ## What is new
 
-- **Multi-board build counts.** Select multiple BOMs at once, set the build multiplier for each board independently, and roll shared components into one cart in a single step.
+- **Multi-board picker and build counts.** Check multiple boards from one dropdown with an **All boards** reset, set independent build multipliers per board, and let shared component quantities roll up automatically.
+- **Clearer adding and cart visibility.** Add individual lines with prominent per-row **Add** buttons, or load everything in one step with a dedicated top **Add all** / **Add whole board** / **Add boards** action. Items already queued stay clearly highlighted in the catalog.
 - **Per-component spares.** Adjust attrition percentages on individual lines in the cart so high-loss passives and low-quantity parts can carry different buffers without manual overrides.
-- **Clearer BOM editing and cart visibility.** Part numbers and descriptions sit in dedicated columns when editing a BOM, and items already queued in the cart stay clearly marked as you work through a build.
+- **Clearer BOM editing.** Part numbers and descriptions sit in dedicated, clearly labeled columns when editing a BOM.
 - **Supplier-ready exports.** Export clean, separate upload files by supplier directly from a sourcing plan instead of splitting a master sheet by hand.
 
 Every update stays focused on the same goal: less spreadsheet cleanup between an approved BOM and a placed order.
