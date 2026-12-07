@@ -242,7 +242,7 @@ export default function PartsCatalog({
           </div>
         </div>
         {!loading && boards.length > 0 ? (
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
             <span className="flex shrink-0 items-center gap-2 text-[13px] text-mk-ink-muted">
               Builds
               <QtyInput
