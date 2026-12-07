@@ -13,6 +13,7 @@ export default function QtyInput({
   label,
   min = 1,
   max = 1_000_000,
+  placeholder,
   onBlur,
 }: {
   value: string
@@ -20,6 +21,7 @@ export default function QtyInput({
   label: string
   min?: number
   max?: number
+  placeholder?: string
   onBlur?: () => void
 }) {
   const parsed = Number.parseInt(value, 10)
@@ -55,10 +57,11 @@ export default function QtyInput({
         autoComplete="off"
         aria-label={label}
         value={value}
+        placeholder={placeholder}
         onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, 7))}
         onKeyDown={onKeyDown}
         onBlur={onBlur}
-        className="mk-data w-12 border-x border-mk-line bg-transparent px-1 text-center text-[13px] tabular-nums text-mk-ink focus:outline-none"
+        className="mk-data w-12 border-x border-mk-line bg-transparent px-1 text-center text-[13px] tabular-nums text-mk-ink placeholder:text-mk-ink-subtle focus:outline-none"
       />
       <button
         type="button"
