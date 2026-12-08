@@ -43,14 +43,16 @@ export default function NewsIndex({ posts }: { posts: PostMeta[] }) {
       <main>
         <section
           data-surface="dark"
-          className="relative isolate -mt-14 overflow-hidden pt-[calc(3.5rem+2.5rem)] pb-12 sm:pt-[calc(3.5rem+4rem)] sm:pb-16"
+          className="relative isolate -mt-14 overflow-hidden pt-[calc(3.5rem+2rem)] pb-10 sm:pt-[calc(3.5rem+3rem)] sm:pb-12"
         >
           <div className="mk-grain pointer-events-none absolute inset-0" aria-hidden="true" />
           <div className="mk-container relative z-10">
             <p className="mk-eyebrow">Company</p>
-            <h1 className="mk-h1 mt-4 max-w-[12ch]">News</h1>
-            <p className="mk-lead mt-5 max-w-[44ch] text-mk-ink-muted">
-              Features we ship, announcements, and what the team is working on.
+            <h1 className="font-mk-display mt-3 max-w-[14ch] text-[clamp(2rem,3vw,2.75rem)] leading-[1.08] tracking-[-0.025em] text-balance">
+              Blog
+            </h1>
+            <p className="mt-3 max-w-[48ch] text-[15px] leading-[1.6] text-mk-ink-muted sm:text-[16px]">
+              Features we ship, announcements, and notes from the team.
             </p>
           </div>
         </section>

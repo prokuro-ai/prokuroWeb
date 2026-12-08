@@ -15,7 +15,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params
   const post = loadPost(slug)
-  if (!post) return pageMetadata('News')
+  if (!post) return pageMetadata('Blog')
   return pageMetadata(post.title, {
     description: post.summary,
     openGraph: {
@@ -27,7 +27,7 @@ export async function generateMetadata({
   })
 }
 
-export default async function NewsPostPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const post = loadPost(slug)
   if (!post) notFound()

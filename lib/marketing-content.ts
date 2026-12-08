@@ -1,7 +1,7 @@
 export const MARKETING_NAV_LINKS = [
   { href: '/#product', label: 'Product' },
   { href: '/#stack', label: 'Integrations' },
-  { href: '/news', label: 'News' },
+  { href: '/blog', label: 'Blog' },
   { href: '/#pricing', label: 'Talk to us' },
 ] as const
 

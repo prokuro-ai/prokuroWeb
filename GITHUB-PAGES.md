@@ -92,7 +92,7 @@ npx serve docs
 1. `scripts/build-pages.mjs` — static Next export to `out/`
 2. `scripts/sync-pages-to-docs.mjs` — copies `out/` → `docs/`
 
-The build temporarily moves aside server-only routes (`app/api`, middleware, dashboard, auth, etc.), exports marketing pages (`/`, `/news`, `/schedule`, `/privacy`, `/terms`), then restores source files.
+The build temporarily moves aside server-only routes (`app/api`, middleware, dashboard, auth, etc.), exports marketing pages (`/`, `/blog`, `/schedule`, `/privacy`, `/terms`), then restores source files.
 
 `docs/` contains the **published site** (HTML, `_next/`, `CNAME`, `.nojekyll`). Do not edit files in `docs/` by hand — regenerate with `npm run pages:branch`.
 
