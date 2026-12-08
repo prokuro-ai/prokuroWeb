@@ -53,7 +53,7 @@ export function MarketingFooter({ surface = 'dark' }: { surface?: 'light' | 'dar
           <div>
             <h3 className="mk-eyebrow">Product</h3>
             <ul className="mk-small mt-4 space-y-2">
-              {MARKETING_NAV_LINKS.filter((link) => link.href !== BLOG_PATH).map((link) => (
+              {MARKETING_NAV_LINKS.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
