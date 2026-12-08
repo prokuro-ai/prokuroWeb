@@ -8,6 +8,7 @@ import { MARKETING_NAV_LINKS, MARKETING_TAGLINE } from '@/lib/marketing-content'
 import { handleMarketingHashClick } from '@/lib/marketing-scroll'
 import { BOOK_DEMO_LABEL, SCHEDULE_DEMO_PATH } from '@/lib/sales'
 import { PRIVACY_PATH, TERMS_PATH } from '@/lib/legal'
+import { NEWS_PATH } from '@/lib/posts/paths'
 
 function NavLinks({
   className,
@@ -52,7 +53,7 @@ export function MarketingFooter({ surface = 'dark' }: { surface?: 'light' | 'dar
           <div>
             <h3 className="mk-eyebrow">Product</h3>
             <ul className="mk-small mt-4 space-y-2">
-              {MARKETING_NAV_LINKS.map((link) => (
+              {MARKETING_NAV_LINKS.filter((link) => link.href !== NEWS_PATH).map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
@@ -68,6 +69,11 @@ export function MarketingFooter({ surface = 'dark' }: { surface?: 'light' | 'dar
           <div>
             <h3 className="mk-eyebrow">Company</h3>
             <ul className="mk-small mt-4 space-y-2">
+              <li>
+                <Link href={NEWS_PATH} className="mk-nav-link mk-footer-link">
+                  News
+                </Link>
+              </li>
               <li>
                 <Link href={SCHEDULE_DEMO_PATH} className="mk-nav-link mk-footer-link">
                   {BOOK_DEMO_LABEL}

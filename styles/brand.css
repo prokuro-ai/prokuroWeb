@@ -656,6 +656,120 @@
       height: 3.75rem;
     }
   }
+
+  /* News article body. Classes stay on the wrapper so post markdown stays plain. */
+  .news-prose {
+    font-size: var(--mk-text-base);
+    line-height: 1.7;
+    color: var(--mk-ink-muted);
+  }
+
+  .news-prose > * + * {
+    margin-top: 1rem;
+  }
+
+  .news-prose h2,
+  .news-prose h3,
+  .news-prose h4 {
+    font-family: var(--font-mk-display);
+    font-weight: 400;
+    color: var(--mk-ink);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  .news-prose h2 {
+    margin-top: 2.5rem;
+    font-size: var(--mk-text-3xl);
+    line-height: 1.06;
+  }
+
+  .news-prose h3 {
+    margin-top: 2.25rem;
+    font-size: var(--mk-text-2xl);
+    line-height: 1.14;
+  }
+
+  .news-prose h4 {
+    margin-top: 1.5rem;
+    font-family: var(--font-mk-sans);
+    font-size: var(--mk-text-lg);
+    font-weight: 600;
+  }
+
+  .news-prose a {
+    color: var(--mk-ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--mk-line-strong);
+    transition: text-decoration-color 160ms var(--ease-mk-out);
+  }
+
+  .news-prose a:hover {
+    text-decoration-color: var(--mk-ink);
+  }
+
+  .news-prose ul,
+  .news-prose ol {
+    padding-left: 1.25rem;
+  }
+
+  .news-prose ul {
+    list-style: disc;
+  }
+
+  .news-prose ol {
+    list-style: decimal;
+  }
+
+  .news-prose li + li {
+    margin-top: 0.5rem;
+  }
+
+  .news-prose blockquote {
+    border-left: 2px solid var(--mk-accent);
+    padding-left: 1rem;
+    color: var(--mk-ink);
+  }
+
+  .news-prose code {
+    font-family: var(--font-mk-mono);
+    font-size: 0.92em;
+    background: var(--mk-raised);
+    border-radius: 4px;
+    padding: 0.1em 0.35em;
+  }
+
+  .news-prose pre {
+    overflow-x: auto;
+    border: 1px solid var(--mk-line);
+    border-radius: 8px;
+    background: var(--mk-raised);
+    padding: 1rem 1.1rem;
+  }
+
+  .news-prose pre code {
+    background: transparent;
+    padding: 0;
+  }
+
+  .news-prose hr {
+    border: 0;
+    border-top: 1px solid var(--mk-line);
+    margin-block: 2rem;
+  }
+
+  .news-prose img {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--mk-line);
+    border-radius: 8px;
+  }
+
+  .news-prose strong {
+    color: var(--mk-ink);
+    font-weight: 500;
+  }
 }
 
 @keyframes mk-orbit-spin {
