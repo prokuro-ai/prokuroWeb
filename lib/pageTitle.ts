@@ -8,7 +8,7 @@ export const PAGE = {
   login: 'Log in',
   signup: 'Create an account',
   schedule: 'Book a demo',
-  news: 'News',
+  blog: 'Blog',
   privacy: 'Privacy Policy',
   terms: 'Terms of Service',
   notFound: 'Page not found',
@@ -50,7 +50,7 @@ export function pageTitleForPath(pathname: string | null | undefined): string | 
   if (path === '/login') return PAGE.login
   if (path === '/signup') return PAGE.signup
   if (path === '/schedule') return PAGE.schedule
-  if (path === '/news' || path.startsWith('/news/')) return PAGE.news
+  if (path === '/blog' || path.startsWith('/blog/')) return PAGE.blog
   if (path === '/privacy') return PAGE.privacy
   if (path === '/terms') return PAGE.terms
   if (path === '/invite/accept') return PAGE.invite

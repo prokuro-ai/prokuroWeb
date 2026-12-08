@@ -1,5 +1,5 @@
-export const NEWS_PATH = '/news'
+export const BLOG_PATH = '/blog'
 
-export function newsPostPath(slug: string): string {
-  return `${NEWS_PATH}/${slug}`
+export function blogPostPath(slug: string): string {
+  return `${BLOG_PATH}/${slug}`
 }

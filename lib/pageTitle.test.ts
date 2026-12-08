@@ -21,8 +21,8 @@ describe('pageTitleForPath', () => {
   it('maps marketing and auth routes', () => {
     expect(pageTitleForPath('/login')).toBe(PAGE.login)
     expect(pageTitleForPath('/schedule')).toBe(PAGE.schedule)
-    expect(pageTitleForPath('/news')).toBe(PAGE.news)
-    expect(pageTitleForPath('/news/duty-on-the-line')).toBe(PAGE.news)
+    expect(pageTitleForPath('/blog')).toBe(PAGE.blog)
+    expect(pageTitleForPath('/blog/duty-on-the-line')).toBe(PAGE.blog)
     expect(pageTitleForPath('/invite/accept')).toBe(PAGE.invite)
     expect(pageTitleForPath('/')).toBeNull()
   })

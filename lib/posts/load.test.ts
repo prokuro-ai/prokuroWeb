@@ -59,4 +59,12 @@ describe('loadPosts', () => {
     writeFileSync(path.join(dir, 'two.md'), shared)
     expect(() => loadPosts(dir)).toThrow(/same/)
   })
+
+  it('publishes real posts without em-dashes', () => {
+    for (const post of loadPosts()) {
+      expect(post.title).not.toContain('\u2014')
+      expect(post.summary).not.toContain('\u2014')
+      expect(post.body).not.toContain('\u2014')
+    }
+  })
 })
