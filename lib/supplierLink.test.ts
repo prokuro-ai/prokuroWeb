@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  supplierAuthorized,
   supplierDisplayName,
   supplierLinkKeyword,
   supplierSearchUrl,
@@ -37,6 +38,26 @@ describe('supplierSearchUrl', () => {
     expect(supplierSearchUrl('98K7338', 'newark')).toBe(
       'https://www.newark.com/search?st=98K7338',
     )
+  })
+
+  it('supports expanded supplier registry, authorization flags, and unknown provider fallbacks', () => {
+    expect(supplierDisplayName('arrow')).toBe('Arrow')
+    expect(supplierDisplayName('onlinecomponents')).toBe('Online Components')
+    expect(supplierDisplayName('rochester')).toBe('Rochester Electronics')
+    expect(supplierDisplayName('unikeyic')).toBe('Unikey IC')
+    expect(supplierDisplayName('worldway')).toBe('Worldway Electronics')
+    expect(supplierDisplayName('future_partner')).toBe('Future Partner')
+
+    expect(supplierAuthorized('arrow')).toBe(true)
+    expect(supplierAuthorized('rochester')).toBe(true)
+    expect(supplierAuthorized('unikeyic')).toBe(false)
+    expect(supplierAuthorized('worldway')).toBe(false)
+
+    expect(supplierSearchUrl('TPS62130', 'arrow')).toBe('https://www.arrow.com/en/products/search?q=TPS62130')
+    expect(supplierSearchUrl('TPS62130', 'onlinecomponents')).toBe(
+      'https://www.onlinecomponents.com/en/keywordsearch?text=TPS62130',
+    )
+    expect(supplierSearchUrl('TPS62130', 'unknown_dist')).toBeNull()
   })
 })
 
