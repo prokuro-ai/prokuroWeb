@@ -218,7 +218,27 @@ export interface AnalyzeResult {
   analyzed_at: string
 }
 
-export type PurchaseProviderId = 'digikey' | 'mouser' | 'newark'
+export type KnownProviderId =
+  | 'digikey'
+  | 'mouser'
+  | 'newark'
+  | 'arrow'
+  | 'rs'
+  | 'tme'
+  | 'tti'
+  | 'lcsc'
+  | 'ti'
+  | 'sager'
+  | 'onlinecomponents'
+  | 'future'
+  | 'avnet'
+  | 'microchip'
+  | 'rochester'
+  | 'analogdevices'
+  | 'unikeyic'
+  | 'worldway'
+
+export type PurchaseProviderId = KnownProviderId | (string & {})
 
 export type PurchaseStatus =
   | 'quoted'
@@ -384,6 +404,7 @@ export type SourcingNote =
   | { kind: 'does_not_fit'; asked: string; listed: string }
   | { kind: 'no_fit'; asked: string }
   | { kind: 'package_unpublished'; asked: string }
+  | { kind: 'non_authorized_source' }
 
 export interface SourcingAllocation {
   provider: PurchaseProviderId
@@ -392,6 +413,7 @@ export interface SourcingAllocation {
   unit_price: number
   total: number
   packaging?: string | null
+  authorized?: boolean
 }
 
 export interface SourcingBuy {

@@ -734,6 +734,62 @@ describe('supplierCarts and supplierCartCsv', () => {
   it('returns an empty list for plans without supplier allocations', () => {
     expect(supplierCarts(plan([planLine()]), new Set())).toEqual([])
   })
+
+  it('tracks expanded and non-authorized suppliers with warning notes in CSV and normalizePlan', () => {
+    const normalized = normalizePlan({
+      currency: 'USD',
+      total: 30,
+      saved: 0,
+      counts: {},
+      sources_checked: 2,
+      lines: [
+        {
+          mpn: 'OBSOLETE-IC',
+          requested: 10,
+          status: 'ready',
+          notes: [{ kind: 'non_authorized_source' }],
+          buy: {
+            mpn: 'OBSOLETE-IC',
+            quantity: 10,
+            unit_price: 3,
+            total: 30,
+            in_stock: 50,
+            sources: 2,
+            allocations: [
+              { provider: 'arrow', sku: 'ARW-1', quantity: 6, unit_price: 3, total: 18 },
+              {
+                provider: 'worldway',
+                sku: 'WW-1',
+                quantity: 4,
+                unit_price: 3,
+                total: 12,
+                authorized: false,
+              },
+              { provider: 'custom_vendor', sku: 'CV-1', quantity: 1, unit_price: 1, total: 1 },
+            ],
+          },
+        },
+      ],
+    })!
+
+    expect(normalized.lines[0].notes).toEqual([{ kind: 'non_authorized_source' }])
+    expect(noteText(normalized.lines[0].notes[0], 'USD')).toEqual({
+      text: 'Uses independent (non-authorized) stock because authorized distributors couldn’t cover it',
+      tone: 'warn',
+    })
+    expect(normalized.lines[0].buy?.allocations).toHaveLength(3)
+
+    const carts = supplierCarts(normalized, new Set())
+    const arrow = carts.find((c) => c.provider === 'arrow')!
+    const worldway = carts.find((c) => c.provider === 'worldway')!
+    const custom = carts.find((c) => c.provider === 'custom_vendor')!
+    expect(arrow.authorized).toBe(true)
+    expect(worldway.authorized).toBe(false)
+    expect(worldway.label).toBe('Worldway Electronics')
+    expect(worldway.lines[0].notes).toContain('Non-authorized source')
+    expect(supplierCartCsv(worldway)).toContain('Non-authorized source')
+    expect(custom.label).toBe('Custom Vendor')
+  })
 })
 
 describe('normalizePlan', () => {
@@ -821,7 +877,7 @@ describe('normalizePlan', () => {
     expect(normalized.lines[0].alternate).toBeNull()
   })
 
-  it('keeps valid buy allocations and drops malformed or unknown providers', () => {
+  it('keeps valid buy allocations including unknown provider slugs and drops malformed entries', () => {
     const normalized = normalizePlan({
       currency: 'USD',
       lines: [
@@ -838,7 +894,8 @@ describe('normalizePlan', () => {
             sources: 1,
             allocations: [
               { provider: 'newark', sku: ' 98K7338 ', quantity: 10, unit_price: 1, total: 10, packaging: ' Cut tape ' },
-              { provider: 'unknown_vendor', sku: 'X', quantity: 5, unit_price: 1, total: 5 },
+              { provider: 'future_vendor', sku: 'X', quantity: 5, unit_price: 1, total: 5 },
+              { provider: 'bad vendor!', sku: 'Z', quantity: 5, unit_price: 1, total: 5 },
               { provider: 'digikey', sku: 'Y', quantity: 0, unit_price: 1, total: 0 },
               null,
             ],
@@ -849,6 +906,7 @@ describe('normalizePlan', () => {
     })!
     expect(normalized.lines[0].buy?.allocations).toEqual([
       { provider: 'newark', sku: '98K7338', quantity: 10, unit_price: 1, total: 10, packaging: 'Cut tape' },
+      { provider: 'future_vendor', sku: 'X', quantity: 5, unit_price: 1, total: 5, packaging: null },
     ])
   })
 

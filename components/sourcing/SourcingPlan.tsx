@@ -30,7 +30,7 @@ import {
   type SupplierCart,
   type Tone,
 } from '@/lib/sourcingPlan'
-import { supplierDisplayName } from '@/lib/supplierLink'
+import { supplierAuthorized, supplierDisplayName } from '@/lib/supplierLink'
 import type { SourcingBuy, SourcingPlan, SourcingPlanLine, SourcingStage } from '@/lib/types'
 
 const STAGES: { stage: SourcingStage; label: string }[] = [
@@ -492,6 +492,11 @@ function PlanBody({
               >
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                   <p className="text-[13px] font-medium text-mk-ink">{cart.label}</p>
+                  {!cart.authorized ? (
+                    <span className="rounded bg-mk-amber/15 px-1.5 py-0.5 text-[11px] font-medium text-mk-amber">
+                      Non-authorized
+                    </span>
+                  ) : null}
                   <p className="text-[12px] tabular-nums text-mk-ink-muted">
                     {cart.lines.length.toLocaleString()} {cart.lines.length === 1 ? 'line' : 'lines'} ·{' '}
                     {cart.totalPieces.toLocaleString()} pcs · {money(cart.total, cart.currency)}
@@ -636,6 +641,8 @@ function PlanRow({
   const caution = alternate && !active ? swapCaution(alternate) : null
   const buy = active ? active.buy : (line.buy ?? null)
   const supplierLabel = allocationLabel(buy)
+  const hasNonAuthorized =
+    buy?.allocations?.some((alloc) => !(alloc.authorized ?? supplierAuthorized(alloc.provider))) ?? false
   const listedAs =
     buy && !active && partKey(buy.mpn) !== partKey(line.mpn) && !line.notes.some((note) => note.kind === 'matched_as')
       ? buy.mpn
@@ -675,6 +682,7 @@ function PlanRow({
             Need {line.requested.toLocaleString()}
             {buy ? ` · buy ${buy.quantity.toLocaleString()} at ${money(buy.unit_price, currency)}` : ''}
             {supplierLabel ? ` · ${supplierLabel}` : ''}
+            {hasNonAuthorized ? ' (Non-authorized)' : ''}
           </p>
         </div>
         <span className="hidden text-right text-[13px] tabular-nums text-mk-ink-muted sm:block">
@@ -690,7 +698,10 @@ function PlanRow({
                 <span className="block truncate text-[11px] text-mk-ink-subtle">{buy.packaging}</span>
               ) : null}
               {supplierLabel ? (
-                <span className="block truncate text-[11px] font-medium text-mk-accent" title={supplierLabel}>
+                <span
+                  className={`block truncate text-[11px] font-medium ${hasNonAuthorized ? 'text-mk-amber' : 'text-mk-accent'}`}
+                  title={hasNonAuthorized ? `${supplierLabel} (Non-authorized)` : supplierLabel}
+                >
                   {supplierLabel}
                 </span>
               ) : null}

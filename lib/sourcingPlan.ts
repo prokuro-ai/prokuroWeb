@@ -8,7 +8,7 @@ import {
 } from '@/lib/cart'
 import { briefAlternate } from '@/lib/decision'
 import { money } from '@/lib/purchaseDisplay'
-import { supplierDisplayName, supplierSearchUrl } from '@/lib/supplierLink'
+import { supplierAuthorized, supplierDisplayName, supplierSearchUrl } from '@/lib/supplierLink'
 import type {
   PartLifecycle,
   PurchaseProviderId,
@@ -207,6 +207,11 @@ export function noteText(note: SourcingNote, currency: string): { text: string; 
     case 'package_unpublished':
       return {
         text: `No package was published for this part, so it wasn’t marked available for ${note.asked}.`,
+        tone: 'warn',
+      }
+    case 'non_authorized_source':
+      return {
+        text: 'Uses independent (non-authorized) stock because authorized distributors couldn’t cover it',
         tone: 'warn',
       }
     default:
@@ -475,6 +480,7 @@ export interface SupplierCartLine {
 export interface SupplierCart {
   provider: PurchaseProviderId
   label: string
+  authorized: boolean
   lines: SupplierCartLine[]
   totalPieces: number
   total: number
@@ -483,7 +489,10 @@ export interface SupplierCart {
 
 /** Groups buyable plan lines (including accepted swaps and split allocations) into one cart per supplier. */
 export function supplierCarts(plan: SourcingPlan, swaps: ReadonlySet<string>): SupplierCart[] {
-  const buckets = new Map<PurchaseProviderId, { lines: SupplierCartLine[]; byKey: Map<string, SupplierCartLine> }>()
+  const buckets = new Map<
+    PurchaseProviderId,
+    { authorized: boolean; lines: SupplierCartLine[]; byKey: Map<string, SupplierCartLine> }
+  >()
   for (const line of plan.lines) {
     const swap = line.alternate && swaps.has(partKey(line.mpn)) ? line.alternate : null
     const buy = swap ? swap.buy : line.buy
@@ -497,15 +506,19 @@ export function supplierCarts(plan: SourcingPlan, swaps: ReadonlySet<string>): S
 
     for (const alloc of allocations) {
       if (alloc.quantity < 1) continue
+      const allocAuthorized = alloc.authorized ?? supplierAuthorized(alloc.provider)
       let bucket = buckets.get(alloc.provider)
       if (!bucket) {
-        bucket = { lines: [], byKey: new Map() }
+        bucket = { authorized: allocAuthorized, lines: [], byKey: new Map() }
         buckets.set(alloc.provider, bucket)
+      } else if (!allocAuthorized) {
+        bucket.authorized = false
       }
       const notes: string[] = []
       if (swap) notes.push(`Swapped in for ${line.mpn}`)
       if (isSplit) notes.push(`Split order (${pcs(alloc.quantity)} of ${pcs(buy.quantity)} pcs)`)
       if (isPartial) notes.push(`Partial stock (${pcs(buy.quantity)} of ${pcs(line.requested)} requested)`)
+      if (!allocAuthorized) notes.push('Non-authorized source')
 
       const sku = alloc.sku?.trim() || null
       const mergeKey = `${partKey(mpn)}::${(sku ?? '').toUpperCase()}`
@@ -542,6 +555,7 @@ export function supplierCarts(plan: SourcingPlan, swaps: ReadonlySet<string>): S
     .map(([provider, bucket]) => ({
       provider,
       label: supplierDisplayName(provider),
+      authorized: bucket.authorized,
       lines: bucket.lines,
       totalPieces: bucket.lines.reduce((sum, item) => sum + item.quantity, 0),
       total: bucket.lines.reduce((sum, item) => sum + item.total, 0),
@@ -635,6 +649,7 @@ const NOTE_NUMBERS: Record<SourcingNote['kind'], string[]> = {
   does_not_fit: [],
   no_fit: [],
   package_unpublished: [],
+  non_authorized_source: [],
 }
 
 function validNote(value: unknown): value is SourcingNote {
@@ -651,20 +666,23 @@ function validNote(value: unknown): value is SourcingNote {
   return true
 }
 
-const PROVIDERS: ReadonlySet<string> = new Set<PurchaseProviderId>(['digikey', 'mouser', 'newark'])
+const PROVIDER_SLUG = /^[a-z0-9][a-z0-9_-]{0,39}$/i
 
 function normalizeAllocation(value: unknown): SourcingAllocation | null {
   const alloc = record(value)
-  if (!alloc || typeof alloc.provider !== 'string' || !PROVIDERS.has(alloc.provider)) return null
+  if (!alloc || typeof alloc.provider !== 'string') return null
+  const provider = alloc.provider.trim().toLowerCase()
+  if (!PROVIDER_SLUG.test(provider)) return null
   const quantity = Math.max(0, Math.round(finite(alloc.quantity)))
   if (quantity < 1) return null
   return {
-    provider: alloc.provider as PurchaseProviderId,
+    provider: provider as PurchaseProviderId,
     sku: text(alloc.sku)?.trim() ?? null,
     quantity,
     unit_price: finite(alloc.unit_price),
     total: finite(alloc.total),
     packaging: text(alloc.packaging)?.trim() ?? null,
+    ...(alloc.authorized === false ? { authorized: false } : {}),
   }
 }
 
