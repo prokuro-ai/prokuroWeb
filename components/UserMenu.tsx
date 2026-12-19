@@ -1,49 +1,14 @@
 'use client'
 
 import { Link } from '@/lib/navigation'
-import { SELF_SERVE_ENABLED } from '@/lib/access'
-import {
-  APP_LINKS_ENABLED,
-  APP_LOGIN_URL,
-  APP_SIGNUP_URL,
-  BOOK_DEMO_LABEL,
-  SCHEDULE_DEMO_PATH,
-} from '@/lib/sales'
+import { SCHEDULE_DEMO_PATH } from '@/lib/sales'
 
 export function MarketingAuthActions() {
-  if (SELF_SERVE_ENABLED) {
-    return (
-      <div className="nav-actions">
-        <Link href="/login" className="nav-text-link">
-          Login
-        </Link>
-        <Link className="btn btn--primary btn--nav" href="/signup">
-          Try Prokuro
-        </Link>
-      </div>
-    )
-  }
-
-  // GitHub Pages: demo booking only, unless a branded product origin is configured.
-  if (!APP_LINKS_ENABLED) {
-    return (
-      <div className="nav-actions">
-        <Link className="btn btn--primary btn--nav" href={SCHEDULE_DEMO_PATH}>
-          {BOOK_DEMO_LABEL}
-        </Link>
-      </div>
-    )
-  }
-
-  // Book a demo lives in MarketingFooter — keep nav to Login + Try only.
   return (
     <div className="nav-actions">
-      <a href={APP_LOGIN_URL} className="nav-text-link">
-        Login
-      </a>
-      <a className="btn btn--primary btn--nav" href={APP_SIGNUP_URL}>
+      <Link className="btn btn--primary btn--nav" href={SCHEDULE_DEMO_PATH}>
         Try Prokuro
-      </a>
+      </Link>
     </div>
   )
 }
