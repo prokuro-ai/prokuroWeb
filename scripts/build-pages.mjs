@@ -82,10 +82,8 @@ function build() {
     ...process.env,
     STATIC_EXPORT: '1',
     NEXT_PUBLIC_STATIC_EXPORT: '1',
-    // Product deep-links (Login / Try Prokuro) on the marketing site.
-    // Override only for local experiments — never publish *.amplifyapp.com here.
-    NEXT_PUBLIC_APP_ORIGIN:
-      process.env.NEXT_PUBLIC_APP_ORIGIN || 'https://home.prokuro.ai',
+    // Product deep-links stay off while the app stack is down; override via env when live.
+    NEXT_PUBLIC_APP_ORIGIN: process.env.NEXT_PUBLIC_APP_ORIGIN || '',
   }
   const result = spawnSync('npx', ['next', 'build'], {
     cwd: root,
@@ -99,17 +97,14 @@ function build() {
 }
 
 function appOrigin() {
-  return (process.env.NEXT_PUBLIC_APP_ORIGIN || 'https://home.prokuro.ai').replace(
-    /\/$/,
-    '',
-  )
+  return (process.env.NEXT_PUBLIC_APP_ORIGIN || '').replace(/\/$/, '')
 }
 
-/** GitHub Pages has no product /login|/signup — redirect to the Amplify origin. */
+/** GitHub Pages has no product /login|/signup — redirect to the app origin or /schedule. */
 function writeAuthRedirects(outDir) {
   const origin = appOrigin()
   for (const route of ['login', 'signup']) {
-    const target = `${origin}/${route}`
+    const target = origin ? `${origin}/${route}` : '/schedule'
     const dir = path.join(outDir, route)
     mkdirSync(dir, { recursive: true })
     writeFileSync(
