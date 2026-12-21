@@ -36,6 +36,16 @@ export default function SettingsModal({
   }, [open])
 
   useEffect(() => {
+    const media = window.matchMedia('(min-width: 720px)')
+    const closeIfWide = () => {
+      if (media.matches) setNavOpen(false)
+    }
+    closeIfWide()
+    media.addEventListener('change', closeIfWide)
+    return () => media.removeEventListener('change', closeIfWide)
+  }, [])
+
+  useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
@@ -112,7 +122,17 @@ export default function SettingsModal({
         {navOpen ? (
           <div className="absolute inset-0 z-10 flex min-[720px]:hidden">
             <div id="settings-menu" className="flex w-[min(16rem,78%)] flex-col bg-mk-raised py-4 shadow-[var(--mk-shadow)]">
-              <p className="mb-3 px-4 text-[12px] font-medium text-mk-ink-subtle">Settings</p>
+              <div className="mb-3 flex items-center justify-between gap-2 pr-2 pl-4">
+                <p className="text-[12px] font-medium text-mk-ink-subtle">Settings</p>
+                <button
+                  type="button"
+                  className={appIconBtn}
+                  aria-label="Close settings menu"
+                  onClick={() => setNavOpen(false)}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
               {paneNav}
             </div>
             <button
