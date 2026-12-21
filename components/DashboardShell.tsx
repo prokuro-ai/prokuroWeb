@@ -295,7 +295,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         <div className="flex h-14 shrink-0 items-center px-3 mk:hidden">
           <button
             type="button"
-            className="rounded-[8px] p-1.5 text-mk-ink hover:bg-mk-raised"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[8px] text-mk-ink hover:bg-mk-raised"
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
             onClick={() => setMobileOpen((open) => !open)}
           >
